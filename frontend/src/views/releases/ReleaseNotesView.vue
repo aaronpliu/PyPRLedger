@@ -1699,13 +1699,6 @@ const isApplication = computed(() => {
   )
 })
 
-// The switch is about the next pass: a snapshot left over from the previous one
-// would be saved under a release it does not describe
-watch(includePackages, () => {
-  combinedPackages.value = null
-  combinedEntries.value = null
-})
-
 // Once both tags of the span are in, ask the dependency database what each
 // version declares - versions only, no comparisons - so the versions are on
 // screen before anything is generated. Registered after ``form`` and ``repo``
@@ -1813,6 +1806,12 @@ watch(
   [includePackages, isApplication, () => form.value.tag_name, () => form.value.previous_tag],
   ([included, application, tag, previous]) => {
     dependencyPlan.value = null
+    // Sections and the snapshot a generate pass left behind describe the span
+    // it was built for: once a tag moves they are about a release the form no
+    // longer holds, so they must go - or the panel would freeze on packages
+    // that never changed, and an old snapshot would save under the new tag.
+    combinedPackages.value = null
+    combinedEntries.value = null
     if (planTimer) clearTimeout(planTimer)
     if (!included || !application || !tag?.trim() || !previous?.trim()) return
     planTimer = setTimeout(() => {
