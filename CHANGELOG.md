@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.43.3] - 2026-11-30
+
+**Backend Version**: 1.43.3
+**Frontend Version**: 1.39.3
+
+### Fixed
+- Combined release notes now carry contributors: the aggregate answer includes a `contributors` field built the same way the single-repository credits are (application commits and every compared package's commits alike, one entry per person), and the combined pass fills the credits panel instead of leaving it empty
+- Combined release notes no longer fail their AI pass every time: the comparison returns pydantic commit models while the summarizer expected plain dicts, so the pass crashed on the first commit and degraded; commits are now flattened once and shared by the summarizer, the renderer and the credits
+- Combined package panel no longer freezes: changing the tag or the previous tag left the sections of an old generate pass on screen (hiding the typed-versions preview) and would save a stale package snapshot under the new tag; any tag/version change now clears the combined results and refreshes the preview
+- System Settings dialogs (banner, festival, Confluence target) were clipped inside their card and flickered on scroll; all three now render with `append-to-body`
+
+### Changed
+- Login page: calmer aurora (opacity 0.25, blur 110px), a three-layer star-dust field (twinkle + slow sink, static under `prefers-reduced-motion`) and a refreshed language-switcher mark with layered glyphs
+
+---
+
 ## [1.43.2] - 2026-11-23
 
 **Backend Version**: 1.43.2
