@@ -2922,9 +2922,10 @@ async function generateCombinedNotes() {
     form.value.name = `${result.app_name} ${result.target_ref}`
   }
   generatedCount.value = result.summary.app_commits + result.summary.package_commits
-  // credits are a per-repository concept; a combined note's authors live in
-  // its rendered sections, so no credits panel is filled for it
-  previewContributors.value = []
+  // The answer carries the credits for the whole span - the application's
+  // commits and every moved package's alike - so the panel beside the notes
+  // renders exactly like the single pass does
+  previewContributors.value = result.contributors ?? []
   // the typed-versions preview has done its job: the answer now carries statuses
   dependencyPlan.value = null
   combinedPackages.value = result.packages.map((entry) => ({

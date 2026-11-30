@@ -95,6 +95,7 @@ function noteFixture(packages: AggregatePackageEntry[], overrides: Partial<Aggre
     packages,
     dependency_source: 'database',
     unchanged_packages: ['pkgC@3.2.0'],
+    contributors: [],
     summary: {
       packages_changed: packages.length,
       packages_compared: 1,

@@ -15,6 +15,7 @@ from __future__ import annotations
 from pydantic import BaseModel, Field
 
 from src.schemas.release_diff import ReleaseCompareResponse, ReleaseDiffRepository
+from src.schemas.release_note import ReleaseNoteContributor
 
 
 class AggregateReleaseNoteRequest(ReleaseDiffRepository):
@@ -143,6 +144,14 @@ class AggregateReleaseNoteResponse(BaseModel):
     unchanged_packages: list[str] = Field(
         default_factory=list,
         description="'name@version' of every package both versions hold unchanged",
+    )
+    contributors: list[ReleaseNoteContributor] = Field(
+        default_factory=list,
+        description=(
+            "The people behind the span - the application's commits and every "
+            "moved package's commits alike - one entry per person, the same "
+            "shape the single-repository note credits"
+        ),
     )
     summary: AggregateReleaseNoteSummary = Field(default_factory=AggregateReleaseNoteSummary)
 
