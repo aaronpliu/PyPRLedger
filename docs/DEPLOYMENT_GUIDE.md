@@ -525,6 +525,45 @@ rm alembic/versions/<revision>_<slug>.py
 and leaves everything the revision created in the database, with no migration
 left that could remove it.
 
+#### 7. API Refuses to Start on the Database Password
+
+**Symptoms**: startup fails before the first query with
+
+```
+RuntimeError: 'cryptography' package is required for sha256_password or caching_sha2_password auth methods
+```
+
+**Cause**: MySQL 8 authenticates with `caching_sha2_password` by default. Over a
+plain (non-TLS) socket PyMySQL has to encrypt the password with the server's RSA
+public key, which needs the `cryptography` package. When it is missing, the
+handshake fails - most visibly right after the MySQL container is recreated or
+its authentication cache is cleared (`FLUSH PRIVILEGES`), because that is when the
+server asks for full authentication instead of the cached fast path.
+
+**Solutions**:
+
+```bash
+# Local development: dependencies come from uv.lock, extras included
+uv sync --all-extras
+
+# Docker: the packages live in the image, not in the ./src bind mount - rebuild it,
+# otherwise the old image is started again and the error repeats
+docker compose build api
+docker compose up -d api
+```
+
+Confirm inside the running container:
+
+```bash
+docker compose exec api python -c "from pymysql import _auth; print(_auth._have_cryptography)"
+```
+
+It must print `True`.
+
+**Do not** move the database user to `mysql_native_password` as a workaround: the
+plugin is deprecated in MySQL 8.4 and removed in later releases, and it weakens
+authentication.
+
 ### Getting Help
 
 If issues persist:
