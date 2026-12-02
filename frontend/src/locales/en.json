@@ -955,7 +955,8 @@
       "confluenceRepositoryClearConfirm": "Clear this repository's target? It falls back to its project."
     },
     "git_user_management": "Git User Management",
-    "add_git_user": "Add Git User"
+    "add_git_user": "Add Git User",
+    "more_actions": "More actions"
   },
   "errors": {
     "forbidden": "403 Forbidden",

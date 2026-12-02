@@ -4,7 +4,7 @@
       <template #header>
         <div class="card-header">
           <div>
-            <h2>Session Management</h2>
+            <h1>Session Management</h1>
             <p class="card-subtitle">Inspect active login sessions and revoke them immediately.</p>
           </div>
           <el-button type="primary" :loading="loading" @click="loadSessions">
@@ -228,7 +228,7 @@ onMounted(() => {
   gap: 16px;
 }
 
-.card-header h2 {
+.card-header h1 {
   margin: 0;
   font-size: 20px;
 }

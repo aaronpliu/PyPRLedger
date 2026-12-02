@@ -155,7 +155,7 @@ onMounted(() => {
       <template #header>
         <div class="card-header">
           <div class="title-with-help">
-            <h2>{{ t('menu.reviewValidation') }}</h2>
+            <h1>{{ t('menu.reviewValidation') }}</h1>
             <el-tooltip placement="bottom" effect="light">
               <template #content>
                 <div class="validation-help-content">
@@ -400,7 +400,7 @@ onMounted(() => {
   gap: 8px;
 }
 
-.card-header h2 {
+.card-header h1 {
   margin: 0;
   font-size: 18px;
   font-weight: 600;

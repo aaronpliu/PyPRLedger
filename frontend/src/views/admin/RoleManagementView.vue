@@ -3,7 +3,7 @@
     <el-card>
       <template #header>
         <div class="card-header">
-          <h2>{{ t('admin.role_management') }}</h2>
+          <h1>{{ t('admin.role_management') }}</h1>
           <el-button type="primary" @click="showCreateDialog = true">
             <el-icon><Plus /></el-icon>
             {{ t('common.add') }}
@@ -219,7 +219,7 @@ onMounted(() => {
   align-items: center;
 }
 
-.card-header h2 {
+.card-header h1 {
   margin: 0;
   font-size: 20px;
 }

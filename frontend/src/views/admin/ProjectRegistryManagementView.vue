@@ -3,7 +3,7 @@
     <el-card>
       <template #header>
         <div class="card-header">
-          <h2>{{ t('admin.projectRegistry') }}</h2>
+          <h1>{{ t('admin.projectRegistry') }}</h1>
           <el-button type="primary" @click="showRegisterDialog = true">
             <el-icon><Plus /></el-icon>
             Register Project
@@ -669,7 +669,7 @@ onMounted(async () => {
   align-items: center;
 }
 
-.card-header h2 {
+.card-header h1 {
   margin: 0;
   font-size: 20px;
 }

@@ -3,7 +3,7 @@
     <el-card>
       <template #header>
         <div class="card-header">
-          <h2>Role Delegation Management</h2>
+          <h1>Role Delegation Management</h1>
           <el-button type="primary" @click="showCreateDialog = true">
             <el-icon><Plus /></el-icon>
             Create Delegation
@@ -413,7 +413,7 @@ onMounted(() => {
   align-items: center;
 }
 
-.card-header h2 {
+.card-header h1 {
   margin: 0;
   font-size: 20px;
   color: var(--el-text-color-primary);

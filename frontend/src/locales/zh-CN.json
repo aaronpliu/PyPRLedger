@@ -955,7 +955,8 @@
       "confluenceRepositoryClearConfirm": "清除该仓库的设置？它将回退到所属项目。"
     },
     "git_user_management": "Git 用户管理",
-    "add_git_user": "添加 Git 用户"
+    "add_git_user": "添加 Git 用户",
+    "more_actions": "更多操作"
   },
   "errors": {
     "forbidden": "403 禁止访问",

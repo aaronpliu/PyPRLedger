@@ -3,7 +3,7 @@
     <el-card>
       <template #header>
         <div class="card-header">
-          <h2>{{ t('admin.user_management') }}</h2>
+          <h1>{{ t('admin.user_management') }}</h1>
           <el-button type="primary" @click="showCreateDialog = true">
             <el-icon><Plus /></el-icon>
             Add User
@@ -112,7 +112,7 @@
                 Roles
               </el-button>
               <el-dropdown trigger="click" @command="(command: string) => handleAction(command, row)">
-                <el-button size="small" :icon="MoreFilled" title="More" />
+                <el-button size="small" :icon="MoreFilled" title="More" :aria-label="t('admin.more_actions', 'More actions')" />
                 <template #dropdown>
                   <el-dropdown-menu>
                     <el-dropdown-item :command="'projects'">Projects</el-dropdown-item>
@@ -742,7 +742,7 @@ onMounted(() => {
   align-items: center;
 }
 
-.card-header h2 {
+.card-header h1 {
   margin: 0;
   font-size: 20px;
 }

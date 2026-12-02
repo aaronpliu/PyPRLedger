@@ -2,7 +2,7 @@
   <div class="admin-dashboard">
     <header class="dashboard-header">
       <div>
-        <h2>{{ t('admin.dashboard.title') }}</h2>
+        <h1>{{ t('admin.dashboard.title') }}</h1>
         <p class="dashboard-subtitle">{{ t('admin.dashboard.subtitle') }}</p>
       </div>
       <el-button
@@ -295,7 +295,7 @@ onMounted(refreshAll)
   flex-wrap: wrap;
 }
 
-.dashboard-header h2 {
+.dashboard-header h1 {
   margin: 0;
   font-size: 20px;
   font-weight: 600;

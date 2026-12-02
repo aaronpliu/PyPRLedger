@@ -3,7 +3,7 @@
     <el-card>
       <template #header>
         <div class="card-header">
-          <h2>{{ t('admin.git_user_management', 'Git User Management') }}</h2>
+          <h1>{{ t('admin.git_user_management', 'Git User Management') }}</h1>
           <el-button type="primary" @click="showCreateDialog = true">
             <el-icon><Plus /></el-icon>
             {{ t('admin.add_git_user', 'Add Git User') }}
@@ -84,7 +84,7 @@
                 Edit
               </el-button>
               <el-dropdown trigger="click" @command="(command: string) => handleAction(command, row)">
-                <el-button size="small" :icon="MoreFilled" title="More" />
+                <el-button size="small" :icon="MoreFilled" title="More" :aria-label="t('admin.more_actions', 'More actions')" />
                 <template #dropdown>
                   <el-dropdown-menu>
                     <el-dropdown-item :command="'projects'">Projects</el-dropdown-item>
@@ -456,7 +456,7 @@ onMounted(() => {
   align-items: center;
 }
 
-.card-header h2 {
+.card-header h1 {
   margin: 0;
   font-size: 20px;
 }
