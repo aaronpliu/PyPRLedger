@@ -104,7 +104,7 @@
             v-if="!loadingSessions && recentSessions.length === 0"
             :description="t('common.noData')"
           />
-          <el-table v-else-if="!loadingSessions" :data="recentSessions" style="width: 100%">
+          <el-table v-else-if="!loadingSessions" :data="recentSessions">
             <el-table-column prop="username" :label="t('admin.dashboard.sessionUser')" width="150" />
             <el-table-column prop="ip_address" :label="t('admin.dashboard.ipAddress')" width="140" />
             <el-table-column prop="created_at" :label="t('admin.dashboard.loginTime')">

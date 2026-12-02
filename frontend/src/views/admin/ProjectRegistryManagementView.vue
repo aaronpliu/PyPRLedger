@@ -42,7 +42,7 @@
       </el-form>
 
       <!-- Projects Table -->
-      <el-table :data="projects" v-loading="loading" stripe style="width: 100%">
+      <el-table :data="projects" v-loading="loading" stripe>
         <el-table-column prop="id" label="ID" width="80" />
         <el-table-column prop="app_name" label="Application" width="180" />
         <el-table-column label="App alias" width="220">

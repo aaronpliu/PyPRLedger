@@ -138,7 +138,7 @@
                 >
                   <el-tag type="info" size="small">
                     {{ review.pull_request_id }}
-                    <el-icon style="margin-left: 4px;"><Link /></el-icon>
+                    <el-icon class="u-ml-4"><Link /></el-icon>
                   </el-tag>
                 </a>
                 <el-tag v-else type="info" size="small">{{ review?.pull_request_id }}</el-tag>

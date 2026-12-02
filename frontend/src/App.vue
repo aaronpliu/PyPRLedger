@@ -240,4 +240,18 @@ html, body, #app {
   color: var(--el-color-primary) !important;
   background-color: rgba(var(--el-color-primary-rgb), 0.1) !important;
 }
+
+/* ---- Spacing utilities ----
+   The gaps that repeated as inline styles across views: a card that follows
+   another section, a toolbar above a table, an icon that trails a label.
+   Kept deliberately small - only the steps in actual use, all on a 4px grid,
+   so inline `style="margin-top: 20px"` can become a name we can adjust once. */
+.u-mt-16 { margin-top: 16px; }
+.u-mt-20 { margin-top: 20px; }
+.u-mt-24 { margin-top: 24px; }
+.u-mb-16 { margin-bottom: 16px; }
+.u-mb-20 { margin-bottom: 20px; }
+.u-ml-4 { margin-left: 4px; }
+.u-ml-8 { margin-left: 8px; }
+.u-mr-4 { margin-right: 4px; }
 </style>

@@ -58,7 +58,7 @@
       </el-form>
 
       <!-- Scores Table -->
-      <el-table :data="scores" v-loading="loading" stripe style="width: 100%" row-key="id">
+      <el-table :data="scores" v-loading="loading" stripe row-key="id">
         <template #empty>
           <div class="empty-data">
             <el-empty description="No scores found">

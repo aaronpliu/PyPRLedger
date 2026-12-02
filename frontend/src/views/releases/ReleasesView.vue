@@ -649,7 +649,6 @@
             :data="checkResult.results"
             :row-class-name="checkRowClass"
             stripe
-            style="width: 100%"
           >
             <el-table-column :label="t('releaseDiff.col_commit')" min-width="220">
               <template #default="{ row }">

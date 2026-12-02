@@ -72,7 +72,7 @@
       </el-form>
 
       <!-- Delegations Table -->
-      <el-table :data="delegations" v-loading="loading" stripe style="width: 100%">
+      <el-table :data="delegations" v-loading="loading" stripe>
         <el-table-column prop="id" label="ID" width="80" />
         <el-table-column label="Role" width="150">
           <template #default="{ row }">

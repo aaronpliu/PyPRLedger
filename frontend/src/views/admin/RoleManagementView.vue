@@ -12,7 +12,7 @@
       </template>
 
       <!-- Roles Table -->
-      <el-table :data="roles" v-loading="loading" stripe style="width: 100%">
+      <el-table :data="roles" v-loading="loading" stripe>
         <el-table-column prop="id" label="ID" width="80" />
         <el-table-column prop="name" label="Role Name" width="200" />
         <el-table-column prop="description" label="Description" min-width="250" />

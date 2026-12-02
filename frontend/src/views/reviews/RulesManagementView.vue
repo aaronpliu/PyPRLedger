@@ -59,7 +59,6 @@
           v-loading="loading"
           stripe
           border
-          style="width: 100%"
         >
           <el-table-column prop="name" :label="t('auto_rules.col_name')" min-width="160" />
           <el-table-column prop="priority" :label="t('auto_rules.col_priority')" width="80" align="center" />

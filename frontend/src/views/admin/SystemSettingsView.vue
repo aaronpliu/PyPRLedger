@@ -92,7 +92,7 @@
     </el-card>
     </div>
 
-    <el-card shadow="hover" style="margin-top: 20px;">
+    <el-card shadow="hover" class="u-mt-20">
       <template #header>
         <div class="card-header">
           <span>{{ t('admin.systemSettings.banner') }}</span>
@@ -293,7 +293,7 @@
       </el-dialog>
     </el-card>
 
-    <el-card shadow="hover" style="margin-top: 20px;">
+    <el-card shadow="hover" class="u-mt-20">
       <template #header>
         <div class="card-header">
           <span>{{ t('admin.systemSettings.festival') }}</span>
@@ -550,7 +550,7 @@
       </el-dialog>
     </el-card>
 
-    <el-card shadow="hover" style="margin-top: 20px;">
+    <el-card shadow="hover" class="u-mt-20">
       <template #header>
         <div class="card-header">
           <span>{{ t('admin.systemSettings.confluence') }}</span>

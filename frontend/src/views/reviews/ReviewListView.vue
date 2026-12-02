@@ -122,7 +122,6 @@
         ref="tableRef"
         :data="reviews"
         v-loading="loading"
-        style="width: 100%"
         @selection-change="handleSelectionChange"
         @expand-change="handleExpandChange"
         :expand-row-keys="expandedRows"
@@ -236,7 +235,7 @@
                     </div>
                   </template>
                   
-                  <el-table :data="associatedReviews[row.id]" stripe size="small" style="width: 100%">
+                  <el-table :data="associatedReviews[row.id]" stripe size="small">
                     <!-- ID -->
                     <el-table-column prop="id" :label="t('reviews.detail.id', 'ID')" min-width="60" />
 
@@ -390,7 +389,7 @@
                 >
                   <el-tag size="small" type="info" effect="plain">
                     {{ row.pull_request_id }}
-                    <el-icon style="margin-left: 4px;"><Link /></el-icon>
+                    <el-icon class="u-ml-4"><Link /></el-icon>
                   </el-tag>
                 </a>
                 <el-tag v-else size="small" type="info">{{ row.pull_request_id }}</el-tag>
@@ -572,7 +571,7 @@
       <el-alert
         type="warning"
         :closable="false"
-        style="margin-bottom: 16px"
+        class="u-mb-16"
       >
         <template #title>
           {{ t('reviews.bulk_delete_confirm', { count: selectedReviews.length }) }}

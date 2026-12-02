@@ -299,7 +299,6 @@ onMounted(() => {
         v-loading="loading"
         :data="validationData?.failed_reviews || []"
         stripe
-        style="width: 100%"
         empty-text="No failed reviews"
       >
         <el-table-column label="ID" width="130">

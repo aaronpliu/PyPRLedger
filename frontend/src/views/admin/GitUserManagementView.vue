@@ -46,7 +46,7 @@
       </el-form>
 
       <!-- Users Table -->
-      <el-table :data="users" v-loading="loading" stripe style="width: 100%">
+      <el-table :data="users" v-loading="loading" stripe>
         <el-table-column prop="id" label="ID" width="70" />
         <el-table-column prop="user_id" label="User ID" width="80" />
         <el-table-column prop="username" label="Username" width="150" />

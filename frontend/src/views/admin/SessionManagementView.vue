@@ -37,7 +37,7 @@
         class="session-alert"
       />
 
-      <el-table :data="sessions" v-loading="loading" stripe style="width: 100%">
+      <el-table :data="sessions" v-loading="loading" stripe>
         <el-table-column prop="auth_user_id" label="User ID" width="100" />
         <el-table-column prop="username" label="Username" width="180" />
         <el-table-column label="Session" min-width="240">

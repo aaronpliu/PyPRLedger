@@ -39,7 +39,7 @@
       </el-form>
 
       <!-- Users Table -->
-      <el-table :data="users" v-loading="loading" stripe style="width: 100%">
+      <el-table :data="users" v-loading="loading" stripe>
         <el-table-column prop="id" label="ID" width="80" />
         <el-table-column label="Avatar" width="80">
           <template #default="{ row }">
