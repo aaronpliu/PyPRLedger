@@ -63,8 +63,9 @@
         </el-form-item>
       </el-form>
 
-      <!-- Summary Cards -->
-      <el-row :gutter="20" class="summary-cards">
+      <!-- Summary Cards: the fetch already tracked `loading`, but nothing was
+           showing it - the page sat blank while the numbers were on their way -->
+      <el-row v-loading="loading" :gutter="20" class="summary-cards">
         <el-col :span="6">
           <el-card shadow="hover" class="summary-card theme-aware-card">
             <div class="summary-content">

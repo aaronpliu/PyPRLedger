@@ -97,6 +97,15 @@ html, body, #app {
     'Microsoft YaHei', Arial, sans-serif;
 }
 
+/* Light theme secondary text.
+   Element's default #909399 measures 3.08:1 on white and 2.77:1 on the page
+   background - below AA for the commit ids, timestamps and hints it is used
+   for across the app. #676d79 reads at 5.2:1 on white and 4.68:1 on the page
+   while staying visibly quieter than regular text. */
+:root {
+  --el-text-color-secondary: #676d79;
+}
+
 /* Dark Theme Support */
 [data-theme='dark'] {
   --el-bg-color: #1e293b;
