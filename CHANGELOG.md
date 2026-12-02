@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.44.0] - 2026-12-02
+
+**Backend Version**: 1.44.0
+**Frontend Version**: 1.40.0
+
+### Added
+- Task Assignment now shows the issue severity the AI review reported for each row: one circular badge per level (C/H/M/L) carrying how many issues wear it, laid out two per line so the column stays narrow. Hovering a badge spells the level out and lists the first three issues with their file and description, summarising the rest. The badges live in a shared `IssueSeverityChips` component that the review list renders too, so the two pages cannot drift apart
+- The notification board separates what still needs attention from what has been handled: every priority column lists its unread cards first and folds acknowledged ones beneath a "Read (N)" divider that opens on a click and closes on the next. Marking a card read - by its own action or by opening it - moves it into that fold straight away instead of leaving it dimmed in the queue, and filtering the page to read notifications opens the folds so the filter does not land on an apparently empty board
+
+### Fixed
+- Review scores: the PR ID link no longer draws two underlines on hover; Element Plus paints its own underline under a link that already carried one
+- Review scores: a long branch pair is no longer printed twice. The cell shows one line, each side shrinking and ellipsizing inside the column, and the full name stays in the tooltip
+- Backend: `cryptography` and `psutil` are declared dependencies now, so a fresh environment installs what the application imports instead of failing at runtime
+
+---
+
 ## [1.43.3] - 2026-11-30
 
 **Backend Version**: 1.43.3
