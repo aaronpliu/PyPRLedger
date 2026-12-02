@@ -10,11 +10,27 @@
         </div>
       </div>
         
-        <el-form :model="form" :rules="rules" ref="formRef" label-width="0" class="auth-form">
+        <el-form
+          :model="form"
+          :rules="rules"
+          ref="formRef"
+          label-width="0"
+          class="auth-form"
+          @submit.prevent="handleLogin"
+        >
           <el-form-item prop="username">
+            <!-- A visible label, not a placeholder: the field keeps saying what
+                 it is after the user starts typing, and a screen reader has
+                 something to announce. The placeholder is an example only. -->
+            <label class="field-label" for="login-username">{{ t('auth.username') }}</label>
             <el-input
+              id="login-username"
               v-model="form.username"
-              :placeholder="t('auth.username')"
+              name="username"
+              autocomplete="username"
+              autocapitalize="none"
+              spellcheck="false"
+              :placeholder="t('auth.username_placeholder')"
               size="large"
               clearable
             >
@@ -23,28 +39,33 @@
               </template>
             </el-input>
           </el-form-item>
-          
+
           <el-form-item prop="password">
+            <label class="field-label" for="login-password">{{ t('auth.password') }}</label>
             <el-input
+              id="login-password"
               v-model="form.password"
+              name="password"
               type="password"
-              :placeholder="t('auth.password')"
+              autocomplete="current-password"
+              :placeholder="t('auth.password_placeholder')"
               size="large"
               show-password
-              @keyup.enter="handleLogin"
             >
               <template #prefix>
                 <el-icon><Lock /></el-icon>
               </template>
             </el-input>
           </el-form-item>
-          
+
           <el-form-item>
+            <!-- native-type submit: Enter works from either field, and the
+                 password manager sees a real sign-in form -->
             <el-button
               type="primary"
               size="large"
+              native-type="submit"
               :loading="loading"
-              @click="handleLogin"
               class="submit-button"
             >
               {{ loading ? t('common.logging_in') : t('common.login') }}
@@ -110,13 +131,15 @@ const form = reactive({
 })
 
 // Computed so validation messages follow a language change made on this page
+// Only presence is checked here: length is a rule for setting a password, and
+// an account created before the policy was tightened must still be able to sign
+// in with the password it has
 const rules = computed<FormRules>(() => ({
   username: [
     { required: true, message: t('auth.username_required'), trigger: 'blur' },
   ],
   password: [
     { required: true, message: t('auth.password_required'), trigger: 'blur' },
-    { min: 6, message: t('auth.password_min_length'), trigger: 'blur' },
   ],
 }))
 
@@ -215,9 +238,20 @@ const handleLogin = async () => {
 
 .card-subtitle {
   font-size: 0.9rem;
-  color: var(--el-text-color-secondary);
+  /* regular, not secondary: #909399 on white measures 3.08:1, below AA */
+  color: var(--el-text-color-regular);
   margin: 0;
   line-height: 1.5;
+}
+
+/* ---- Contrast-safe accent ----
+   The brand primary (#409eff by default, user-changeable) only reaches
+   2.78:1 against white text, and 2.78:1 as link text on the card. Mixing it
+   with black keeps the hue while crossing AA 4.5:1 - and because the mix is
+   computed from the token, a custom accent stays legible too. */
+.auth-card {
+  --auth-accent-strong: color-mix(in srgb, var(--el-color-primary) 72%, #000);
+  --auth-accent-stronger: color-mix(in srgb, var(--el-color-primary) 62%, #000);
 }
 
 /* Form Styles */
@@ -227,6 +261,25 @@ const handleLogin = async () => {
 
 .auth-form :deep(.el-form-item) {
   margin-bottom: 18px;
+}
+
+/* the label sits above its field, so the form item stacks instead of using
+   Element's horizontal label column (label-width is 0 here) */
+.auth-form :deep(.el-form-item__content) {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.4;
+  /* 6:1 on the card, where the secondary grey only reached 3.08 */
+  color: var(--el-text-color-regular);
+  cursor: pointer;
 }
 
 .auth-form :deep(.el-input__wrapper) {
@@ -265,20 +318,27 @@ const handleLogin = async () => {
 
 .submit-button {
   width: 100%;
-  height: 46px;
+  height: 48px;
   border-radius: 10px;
   font-size: 0.95rem;
   font-weight: 600;
   letter-spacing: 0.01em;
-  background: var(--el-color-primary);
-  border: none;
-  transition: all 0.2s ease;
+  /* white on the strong mix reads at ~5:1; the plain token only reached 2.78 */
+  background: var(--auth-accent-strong);
+  border: 1px solid var(--auth-accent-strong);
+  color: #ffffff;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
   margin-top: 8px;
 }
 
-.submit-button:hover {
-  background: var(--el-color-primary-light-3);
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--el-color-primary) 35%, transparent);
+/* hover deepens instead of lightening: a lighter fill would drop the label
+   under AA, which is where the old default went wrong */
+.submit-button:hover,
+.submit-button:focus {
+  background: var(--auth-accent-stronger);
+  border-color: var(--auth-accent-stronger);
+  color: #ffffff;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--el-color-primary) 28%, transparent);
 }
 
 /* Inline Error Message */
@@ -315,15 +375,15 @@ const handleLogin = async () => {
 }
 
 .auth-link {
-  color: var(--el-color-primary);
+  color: var(--auth-accent-strong);
   text-decoration: none;
   font-weight: 600;
   margin-left: 4px;
-  transition: all 0.2s ease;
+  transition: color 0.2s ease;
 }
 
 .auth-link:hover {
-  color: var(--el-color-primary-light-3);
+  color: var(--auth-accent-stronger);
   text-decoration: underline;
 }
 
