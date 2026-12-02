@@ -82,56 +82,77 @@
         <header class="column-header">
           <span class="column-dot"></span>
           <span class="column-title">{{ col.label }}</span>
-          <span class="column-count">{{ col.items.length }}</span>
+          <span class="column-count">{{ col.total }}</span>
           <span class="column-unread" v-if="col.unread > 0">{{ col.unread }}</span>
         </header>
 
         <div class="column-body">
-          <div v-if="col.items.length === 0" class="column-empty">
+          <div v-if="col.rows.length === 0" class="column-empty">
             {{ t('notifications.column_empty') }}
           </div>
-          <article
-            v-for="notif in col.items"
-            :key="notif.id"
-            class="notif-card"
-            :class="{ 'is-read': notif.is_read }"
-            @click="handleNotificationClick(notif)"
-          >
-            <div class="card-top">
-              <span class="unread-dot" v-if="!notif.is_read"></span>
-              <span class="card-type">{{ getTypeLabel(notif.type) }}</span>
-              <span class="card-time">{{ formatTime(notif.created_at) }}</span>
-            </div>
 
-            <h4 class="card-title">{{ notif.title }}</h4>
-            <p class="card-message">{{ notif.message }}</p>
+          <template v-for="row in col.rows" :key="row.key">
+            <!-- Read cards fold away under this divider: the columns are a
+                 to-do board, so an acknowledged card leaves the unread queue
+                 instead of sitting in it at reduced opacity -->
+            <button
+              v-if="row.kind === 'read-divider'"
+              type="button"
+              class="read-divider"
+              @click="toggleReadGroup(col.key)"
+            >
+              <el-icon
+                class="read-divider-chevron"
+                :class="{ 'is-open': isReadGroupOpen(col.key) }"
+              >
+                <ArrowRight />
+              </el-icon>
+              <span>{{ t('notifications.read_group') }}</span>
+              <span class="read-divider-count">{{ row.count }}</span>
+            </button>
 
-            <div class="card-actions">
-              <el-link
-                v-if="notif.related_id"
-                type="primary"
-                :underline="false"
-                @click.stop="navigateToRelated(notif)"
-              >
-                {{ t('notifications.view_related', { target: getRelatedTypeLabel(notif.related_type) }) }}
-              </el-link>
-              <span class="card-actions-spacer"></span>
-              <el-button
-                v-if="!notif.is_read"
-                size="small"
-                type="primary"
-                link
-                @click.stop="markAsRead(notif.id)"
-              >
-                {{ t('notifications.mark_read') }}
-              </el-button>
-              <el-tooltip :content="t('common.delete')" placement="top">
-                <el-button size="small" type="danger" link @click.stop="deleteNotification(notif.id)">
-                  <el-icon><Delete /></el-icon>
+            <article
+              v-else
+              class="notif-card"
+              :class="{ 'is-read': row.notif.is_read }"
+              @click="handleNotificationClick(row.notif)"
+            >
+              <div class="card-top">
+                <span class="unread-dot" v-if="!row.notif.is_read"></span>
+                <span class="card-type">{{ getTypeLabel(row.notif.type) }}</span>
+                <span class="card-time">{{ formatTime(row.notif.created_at) }}</span>
+              </div>
+
+              <h4 class="card-title">{{ row.notif.title }}</h4>
+              <p class="card-message">{{ row.notif.message }}</p>
+
+              <div class="card-actions">
+                <el-link
+                  v-if="row.notif.related_id"
+                  type="primary"
+                  :underline="false"
+                  @click.stop="navigateToRelated(row.notif)"
+                >
+                  {{ t('notifications.view_related', { target: getRelatedTypeLabel(row.notif.related_type) }) }}
+                </el-link>
+                <span class="card-actions-spacer"></span>
+                <el-button
+                  v-if="!row.notif.is_read"
+                  size="small"
+                  type="primary"
+                  link
+                  @click.stop="markAsRead(row.notif.id)"
+                >
+                  {{ t('notifications.mark_read') }}
                 </el-button>
-              </el-tooltip>
-            </div>
-          </article>
+                <el-tooltip :content="t('common.delete')" placement="top">
+                  <el-button size="small" type="danger" link @click.stop="deleteNotification(row.notif.id)">
+                    <el-icon><Delete /></el-icon>
+                  </el-button>
+                </el-tooltip>
+              </div>
+            </article>
+          </template>
         </div>
       </section>
     </div>
@@ -156,7 +177,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Refresh, QuestionFilled, Delete } from '@element-plus/icons-vue'
+import { Refresh, QuestionFilled, Delete, ArrowRight } from '@element-plus/icons-vue'
 import {
   notificationsApi,
   type Notification,
@@ -189,14 +210,54 @@ let pollingInterval: number | null = null
 // the columns it excludes rather than changing the layout
 const PRIORITY_ORDER = ['urgent', 'high', 'normal', 'low'] as const
 
+// A column lists what still needs doing first; acknowledged cards fold away
+// beneath them, one fold per column, closed until asked for
+const expandedRead = ref<Set<string>>(new Set())
+
+type ColumnRow =
+  | { kind: 'notif'; key: string; notif: Notification }
+  | { kind: 'read-divider'; key: string; count: number }
+
+function isReadGroupOpen(priority: string): boolean {
+  // Filtering the page to read notifications would otherwise land on a board
+  // that looks empty, so that filter opens the fold it is asking about
+  return filters.value.is_read === true || expandedRead.value.has(priority)
+}
+
+function toggleReadGroup(priority: string) {
+  const next = new Set(expandedRead.value)
+  if (next.has(priority)) next.delete(priority)
+  else next.add(priority)
+  expandedRead.value = next
+}
+
 const columns = computed(() =>
   PRIORITY_ORDER.map((priority) => {
     const items = notifications.value.filter((n) => n.priority === priority)
+    const unread = items.filter((n) => !n.is_read)
+    const read = items.filter((n) => n.is_read)
+
+    const rows: ColumnRow[] = unread.map((notif) => ({
+      kind: 'notif',
+      key: `notif-${notif.id}`,
+      notif,
+    }))
+
+    if (read.length > 0) {
+      rows.push({ kind: 'read-divider', key: `read-${priority}`, count: read.length })
+      if (isReadGroupOpen(priority)) {
+        rows.push(
+          ...read.map((notif) => ({ kind: 'notif' as const, key: `notif-${notif.id}`, notif })),
+        )
+      }
+    }
+
     return {
       key: priority,
       label: getPriorityLabel(priority),
-      unread: items.filter((n) => !n.is_read).length,
-      items,
+      unread: unread.length,
+      total: items.length,
+      rows,
     }
   }),
 )
@@ -638,6 +699,48 @@ function stopPolling() {
   color: var(--el-text-color-secondary);
   border: 1px dashed var(--el-border-color-light);
   border-radius: 10px;
+}
+
+/* The fold that holds acknowledged cards. It sits below the unread queue and
+   is deliberately quiet: what still needs doing is the board's subject, and a
+   read card is only kept within reach, not kept in the way. */
+.read-divider {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 2px;
+  padding: 6px 8px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--el-text-color-secondary);
+  background: transparent;
+  border: 1px dashed var(--el-border-color-light);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s;
+}
+
+.read-divider:hover {
+  border-color: var(--el-border-color);
+  color: var(--el-text-color-regular);
+}
+
+.read-divider-chevron {
+  transition: transform 0.2s;
+}
+
+.read-divider-chevron.is-open {
+  transform: rotate(90deg);
+}
+
+.read-divider-count {
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--el-fill-color);
 }
 
 /* ---- Card ---- */

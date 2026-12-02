@@ -1074,7 +1074,8 @@
     "desc_delegation_expiry": "當角色委託即將到期時通知",
     "desc_system_alert": "重要的系統公告和警報",
     "view_related": "查看{target}",
-    "column_empty": "暫無訊息"
+    "column_empty": "暫無訊息",
+    "read_group": "已讀"
   },
   "time": {
     "just_now": "剛剛",

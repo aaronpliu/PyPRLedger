@@ -1074,7 +1074,8 @@
     "desc_delegation_expiry": "Notify when a role delegation is about to expire",
     "desc_system_alert": "Important system-wide announcements and alerts",
     "view_related": "View {target}",
-    "column_empty": "Nothing here"
+    "column_empty": "Nothing here",
+    "read_group": "Read"
   },
   "time": {
     "just_now": "Just now",
