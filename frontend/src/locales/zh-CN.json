@@ -465,7 +465,8 @@
       "clear_selection": "清除选择"
     },
     "severity": "严重度",
-    "no_severity_issues": "无问题"
+    "no_severity_issues": "无问题",
+    "severity_more_issues": "…还有 {count} 个"
   },
   "scores": {
     "score_list": "评分列表",

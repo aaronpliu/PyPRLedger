@@ -505,34 +505,7 @@
              says where its issues are. -->
         <el-table-column :label="t('reviews.severity')" width="110">
           <template #default="{ row }">
-            <div v-if="getSeverityStats(row).length" class="severity-chips">
-              <el-tooltip
-                v-for="stat in getSeverityStats(row)"
-                :key="stat.severity"
-                placement="top"
-                effect="dark"
-                :disabled="stat.issues.length === 0"
-              >
-                <template #content>
-                  <div class="critical-tooltip-item">
-                    <b :class="['severity-fullname', `severity-fullname-${stat.severity}`]">
-                      {{ severityFullName(stat.severity) }} ({{ stat.count }})
-                    </b>
-                  </div>
-                  <div v-for="(issue, idx) in stat.issues.slice(0, 3)" :key="idx" class="critical-tooltip-item">
-                    <b>{{ issue.file }}</b>
-                    <div>{{ issue.description }}</div>
-                  </div>
-                  <div v-if="stat.issues.length > 3" class="critical-tooltip-more">
-                    ...and {{ stat.issues.length - 3 }} more
-                  </div>
-                </template>
-                <span :class="['severity-chip', `severity-chip-${stat.severity}`]">
-                  {{ stat.letter }}<span class="severity-chip-count">{{ stat.count }}</span>
-                </span>
-              </el-tooltip>
-            </div>
-            <span v-else class="text-secondary">{{ t('reviews.no_severity_issues') }}</span>
+            <IssueSeverityChips :issues="row.ai_suggestions?.issues" />
           </template>
         </el-table-column>
         
@@ -735,13 +708,14 @@ import { ref, onMounted, onUnmounted, computed, watch, reactive } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { Search, CircleCheck, Delete, Close, Document, Refresh, Cpu, Link, QuestionFilled, Loading, Star, StarFilled } from '@element-plus/icons-vue'
 import { reviewsApi } from '@/api/reviews'
-import type { Review, AIReviewIssue } from '@/api/reviews'
+import type { Review } from '@/api/reviews'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import dayjs from 'dayjs'
 import { useI18n } from 'vue-i18n'
 import FilterPopover from '@/components/common/FilterPopover.vue'
 import ExportMenu from '@/components/common/ExportMenu.vue'
+import IssueSeverityChips from '@/components/review/IssueSeverityChips.vue'
 import { usePermission } from '@/composables/usePermission'
 import { useReviewNavigationStore } from '@/stores/reviewNavigation'
 import { useAuthStore } from '@/stores/auth'
@@ -1107,46 +1081,6 @@ const getStatusType = (status: string) => {
     pending: 'info',
   }
   return types[status] || 'info'
-}
-
-// The severity levels the AI review reports, most severe first, each shown as
-// one letter (C/H/M/L) with the number of issues that carry it
-const SEVERITY_ORDER = ['critical', 'high', 'medium', 'low'] as const
-const SEVERITY_LETTER: Record<string, string> = {
-  critical: 'C',
-  high: 'H',
-  medium: 'M',
-  low: 'L',
-}
-
-const getSeverityIssues = (row: any, severity: string): AIReviewIssue[] => {
-  const suggestions = row.ai_suggestions
-  if (!suggestions?.issues) return []
-  return suggestions.issues.filter(
-    (issue: AIReviewIssue) => issue.severity?.toLowerCase() === severity
-  )
-}
-
-const getSeverityStats = (row: any) =>
-  SEVERITY_ORDER.map((severity) => {
-    const issues = getSeverityIssues(row, severity)
-    return {
-      severity,
-      letter: SEVERITY_LETTER[severity] ?? severity.charAt(0).toUpperCase(),
-      count: issues.length,
-      issues,
-    }
-  }).filter((stat) => stat.count > 0)
-
-// The circle carries the letter; the hover spells the level out
-const severityFullName = (severity: string): string => {
-  const names: Record<string, string> = {
-    critical: t('filters.critical', 'Critical'),
-    high: t('filters.high', 'High'),
-    medium: t('filters.medium', 'Medium'),
-    low: t('filters.low', 'Low'),
-  }
-  return names[severity] ?? severity.charAt(0).toUpperCase() + severity.slice(1)
 }
 
 // Get primary reviewer for multi-reviewer display
@@ -2316,132 +2250,6 @@ html.dark .el-tag--danger {
 
 [data-theme='dark'] .score-critical {
   color: #ef4444;
-}
-
-/* The severity circles: one letter for the level, one number for how many
-   issues carry it, and the level's own colour behind them - the same palette
-   the AI review results panel paints its badges with. Two per line keeps the
-   column narrow; the circle shape is what makes the letter read as a badge,
-   not a word. */
-.severity-chips {
-  display: grid;
-  grid-template-columns: repeat(2, max-content);
-  justify-content: start;
-  gap: 4px;
-}
-
-.severity-chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 1px;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
-  cursor: default;
-  white-space: nowrap;
-}
-
-.severity-chip-count {
-  font-weight: 500;
-  opacity: 0.85;
-}
-
-/* The tooltip spells the level out in a badge that wears the very colours its
-   circle wears: same border, same fill, same letter colour, so the popup and
-   the column agree on what level they are talking about */
-.severity-fullname {
-  display: inline-block;
-  padding: 2px 10px;
-  border-radius: 10px;
-  font-size: 12px;
-  line-height: 1.4;
-}
-
-.severity-fullname-critical {
-  background-color: #fee2e2;
-  border: 1px solid #ef4444;
-  color: #b91c1c;
-}
-
-.severity-fullname-high {
-  background-color: #ffedd5;
-  border: 1px solid #f97316;
-  color: #c2410c;
-}
-
-.severity-fullname-medium {
-  background-color: #fef9c3;
-  border: 1px solid #eab308;
-  color: #a16207;
-}
-
-.severity-fullname-low {
-  background-color: #dbeafe;
-  border: 1px solid #3b82f6;
-  color: #1d4ed8;
-}
-
-.severity-chip-critical {
-  background-color: #fee2e2;
-  border: 1px solid #ef4444;
-  color: #b91c1c;
-}
-
-.severity-chip-high {
-  background-color: #ffedd5;
-  border: 1px solid #f97316;
-  color: #c2410c;
-}
-
-.severity-chip-medium {
-  background-color: #fef9c3;
-  border: 1px solid #eab308;
-  color: #a16207;
-}
-
-.severity-chip-low {
-  background-color: #dbeafe;
-  border: 1px solid #3b82f6;
-  color: #1d4ed8;
-}
-
-[data-theme='dark'] .severity-chip-critical {
-  background-color: #7f1d1d;
-  border-color: #fca5a5;
-  color: #fecaca;
-}
-
-[data-theme='dark'] .severity-chip-high {
-  background-color: #7c2d12;
-  border-color: #fdba74;
-  color: #fed7aa;
-}
-
-[data-theme='dark'] .severity-chip-medium {
-  background-color: #713f12;
-  border-color: #fde047;
-  color: #fde68a;
-}
-
-[data-theme='dark'] .severity-chip-low {
-  background-color: #1e3a8a;
-  border-color: #60a5fa;
-  color: #bfdbfe;
-}
-
-.critical-tooltip-item {
-  max-width: 320px;
-  white-space: normal;
-  line-height: 1.4;
-  margin-bottom: 6px;
-}
-
-.critical-tooltip-more {
-  opacity: 0.8;
 }
 
 /* Associate Dialog Styles */

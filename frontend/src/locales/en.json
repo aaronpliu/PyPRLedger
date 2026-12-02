@@ -465,7 +465,8 @@
       "clear_selection": "Clear Selection"
     },
     "severity": "Severity",
-    "no_severity_issues": "No issues"
+    "no_severity_issues": "No issues",
+    "severity_more_issues": "…and {count} more"
   },
   "scores": {
     "score_list": "Score List",
