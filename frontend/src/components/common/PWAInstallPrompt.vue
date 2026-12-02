@@ -196,7 +196,7 @@ const dismissPrompt = () => {
 .prompt-text p {
   margin: 0;
   font-size: 13px;
-  color: #909399;
+  color: var(--el-text-color-secondary);
   line-height: 1.4;
 }
 

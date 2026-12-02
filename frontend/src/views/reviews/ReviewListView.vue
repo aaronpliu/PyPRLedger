@@ -1695,7 +1695,7 @@ function handleSSEOpen() {
 }
 
 .help-icon {
-  color: #909399;
+  color: var(--el-text-color-secondary);
   cursor: help;
   transition: color 0.2s;
 }
@@ -1847,7 +1847,7 @@ function handleSSEOpen() {
 }
 
 .more-indicator {
-  color: #909399;
+  color: var(--el-text-color-secondary);
   font-size: 0.85em;
 }
 
@@ -1877,7 +1877,7 @@ function handleSSEOpen() {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  background: #f5f7fa;
+  background: var(--el-fill-color-light);
   border-radius: 4px;
   margin-bottom: 16px;
   animation: slideDown 0.3s ease;
@@ -1918,7 +1918,7 @@ function handleSSEOpen() {
   border: 1px solid #e4e7ed;
   border-radius: 4px;
   padding: 12px;
-  background: #f5f7fa;
+  background: var(--el-fill-color-light);
 }
 
 [data-theme="dark"] .delete-preview {
@@ -1932,13 +1932,13 @@ function handleSSEOpen() {
   gap: 8px;
   padding: 6px 0;
   font-size: 13px;
-  color: #606266;
+  color: var(--el-text-color-regular);
 }
 
 .preview-more {
   padding: 6px 0;
   font-size: 12px;
-  color: #909399;
+  color: var(--el-text-color-secondary);
   text-align: center;
 }
 
@@ -1953,7 +1953,7 @@ function handleSSEOpen() {
 
 .progress-info p {
   margin: 8px 0;
-  color: #606266;
+  color: var(--el-text-color-regular);
 }
 
 .progress-detail {

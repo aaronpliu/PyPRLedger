@@ -21,7 +21,11 @@
         >
           {{ row.display_id || row.id }}
         </a>
-        <span v-else class="commit-sha" @click="copy(row.id)">{{ row.display_id || row.id }}</span>
+        <!-- A copy affordance, not a decoration: a button so the keyboard can
+             reach it and Enter/Space fire the same click -->
+        <button v-else type="button" class="commit-sha" @click="copy(row.id)">
+          {{ row.display_id || row.id }}
+        </button>
       </template>
     </el-table-column>
     <el-table-column :label="t('releaseDiff.col_author')" width="180">
@@ -200,10 +204,23 @@ async function copy(value: string) {
   color: var(--el-color-primary);
   cursor: pointer;
   text-decoration: none;
+  /* the <button> variant has to shed the native chrome to look like the link
+     it replaces; padding keeps a usable target without shifting the row */
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  font-weight: inherit;
+  border-radius: 4px;
 }
 
 .commit-sha:hover {
   text-decoration: underline;
+}
+
+.commit-sha:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 1px;
 }
 
 .commit-author {

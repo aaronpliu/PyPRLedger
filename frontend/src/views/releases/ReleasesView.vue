@@ -653,9 +653,14 @@
           >
             <el-table-column :label="t('releaseDiff.col_commit')" min-width="220">
               <template #default="{ row }">
-                <span class="commit-sha" @click="copySha(row.matched_id || row.commit)">
+                <!-- a button, so the copy affordance is keyboard-reachable -->
+                <button
+                  type="button"
+                  class="commit-sha"
+                  @click="copySha(row.matched_id || row.commit)"
+                >
                   {{ row.matched_id || row.commit }}
-                </span>
+                </button>
               </template>
             </el-table-column>
             <el-table-column :label="t('releaseDiff.col_status')" width="140">
@@ -1827,6 +1832,22 @@ async function copySha(value: string) {
   font-size: 12px;
   color: var(--el-color-primary);
   cursor: pointer;
+  /* it is a <button>: same look as the text it replaced, real target */
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  font-weight: inherit;
+  border-radius: 4px;
+}
+
+.commit-sha:hover {
+  text-decoration: underline;
+}
+
+.commit-sha:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 1px;
 }
 
 .commit-ticket {

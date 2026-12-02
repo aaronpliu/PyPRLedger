@@ -96,7 +96,7 @@ const handleReportError = () => {
 }
 
 .error-details pre {
-  background: #f5f7fa;
+  background: var(--el-fill-color-light);
   padding: 16px;
   border-radius: 4px;
   overflow-x: auto;

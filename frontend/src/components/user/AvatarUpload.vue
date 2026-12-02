@@ -1,6 +1,13 @@
 <template>
   <div class="avatar-upload">
-    <div class="avatar-preview" @click="handlePreviewClick">
+    <!-- the avatar is the file picker's trigger, so it is a button: Tab reaches
+         it, Enter/Space open the same dialog the click does -->
+    <button
+      type="button"
+      class="avatar-preview"
+      :aria-label="localAvatarUrl ? t('avatar.edit_current') : t('common.change')"
+      @click="handlePreviewClick"
+    >
       <UserAvatar 
         :username="username" 
         :avatar-url="localAvatarUrl"
@@ -10,7 +17,7 @@
         <el-icon><Camera /></el-icon>
         <span>{{ localAvatarUrl ? t('avatar.edit_current') : t('common.change') }}</span>
       </div>
-    </div>
+    </button>
     
     <input
       ref="fileInput"
@@ -319,6 +326,17 @@ const handleDeleteAvatar = async () => {
   position: relative;
   cursor: pointer;
   transition: all 0.3s ease;
+  /* a <button> now: no native chrome, but the focus ring stays visible */
+  background: none;
+  border: none;
+  padding: 0;
+  border-radius: 50%;
+  line-height: 0;
+}
+
+.avatar-preview:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 3px;
 }
 
 .avatar-preview:hover .avatar-overlay {
@@ -373,7 +391,7 @@ const handleDeleteAvatar = async () => {
 .cropper {
   height: 100%;
   width: 100%;
-  background: #f5f7fa;
+  background: var(--el-fill-color-light);
 }
 
 :deep(.vue-advanced-cropper) {
