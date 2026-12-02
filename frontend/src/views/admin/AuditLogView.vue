@@ -13,12 +13,12 @@
 
       <!-- Filters -->
       <el-form :inline="true" class="filter-form">
-        <el-form-item label="Username">
-          <el-input v-model="filters.username" placeholder="Search by username" clearable style="width: 200px" />
+        <el-form-item :label="t('admin.auditPage.username')">
+          <el-input v-model="filters.username" :placeholder="t('admin.auditPage.search_username')" clearable style="width: 200px" />
         </el-form-item>
         
-        <el-form-item label="Action">
-          <el-select v-model="filters.action" placeholder="All Actions" clearable style="width: 180px">
+        <el-form-item :label="t('admin.auditPage.action')">
+          <el-select v-model="filters.action" :placeholder="t('admin.auditPage.all_actions')" clearable style="width: 180px">
             <el-option label="CREATE" value="CREATE" />
             <el-option label="UPDATE" value="UPDATE" />
             <el-option label="DELETE" value="DELETE" />
@@ -27,30 +27,30 @@
           </el-select>
         </el-form-item>
         
-        <el-form-item label="Resource Type">
-          <el-select v-model="filters.resource_type" placeholder="All Types" clearable style="width: 180px">
-            <el-option label="Review" value="review" />
-            <el-option label="Score" value="score" />
-            <el-option label="User" value="user" />
-            <el-option label="Role" value="role" />
+        <el-form-item :label="t('admin.auditPage.resource_type')">
+          <el-select v-model="filters.resource_type" :placeholder="t('admin.auditPage.all_types')" clearable style="width: 180px">
+            <el-option :label="t('admin.auditPage.review')" value="review" />
+            <el-option :label="t('admin.auditPage.score')" value="score" />
+            <el-option :label="t('admin.auditPage.user')" value="user" />
+            <el-option :label="t('admin.auditPage.role')" value="role" />
           </el-select>
         </el-form-item>
         
-        <el-form-item label="Status">
-          <el-select v-model="filters.response_status" placeholder="All Status" clearable style="width: 150px">
+        <el-form-item :label="t('admin.auditPage.status')">
+          <el-select v-model="filters.response_status" :placeholder="t('admin.auditPage.all_status')" clearable style="width: 150px">
             <el-option label="Success (2xx)" :value="200" />
             <el-option label="Client Error (4xx)" :value="400" />
             <el-option label="Server Error (5xx)" :value="500" />
           </el-select>
         </el-form-item>
         
-        <el-form-item label="Date Range">
+        <el-form-item :label="t('admin.auditPage.date_range')">
           <el-date-picker
             v-model="dateRange"
             type="daterange"
             range-separator="to"
-            start-placeholder="Start date"
-            end-placeholder="End date"
+            :start-placeholder="t('admin.auditPage.start_date')"
+            :end-placeholder="t('admin.auditPage.end_date')"
             style="width: 240px"
           />
         </el-form-item>
@@ -60,7 +60,7 @@
             <el-icon><Search /></el-icon>
             Search
           </el-button>
-          <el-button @click="resetFilters">Reset</el-button>
+          <el-button @click="resetFilters">{{ t('common.reset') }}</el-button>
         </el-form-item>
       </el-form>
 
@@ -82,43 +82,43 @@
 
       <!-- Audit Logs Table -->
       <el-table :data="logs" v-loading="loading" stripe style="width: 100%; margin-top: 20px">
-        <el-table-column prop="id" label="Log ID" width="90" />
-        <el-table-column prop="action" label="Action" min-width="140">
+        <el-table-column prop="id" :label="t('admin.auditPage.log_id')" width="90" />
+        <el-table-column prop="action" :label="t('admin.auditPage.action')" min-width="140">
           <template #default="{ row }">
             <el-tag :type="getActionType(row.action)">{{ row.action }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="resource_type" label="Resource" width="120" />
-        <el-table-column prop="resource_id" label="Resource ID" width="120" />
-        <el-table-column prop="request_method" label="Method" width="100">
+        <el-table-column prop="resource_type" :label="t('admin.auditPage.resource')" width="120" />
+        <el-table-column prop="resource_id" :label="t('admin.auditPage.resource_id')" width="120" />
+        <el-table-column prop="request_method" :label="t('admin.auditPage.method')" width="100">
           <template #default="{ row }">
             <el-tag size="small" :type="getMethodType(row.request_method)">
               {{ row.request_method }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="response_status" label="Status" width="100">
+        <el-table-column prop="response_status" :label="t('admin.auditPage.status')" width="100">
           <template #default="{ row }">
             <el-tag :type="getStatusType(row.response_status)">
               {{ row.response_status }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="ip_address" label="IP Address" width="140" />
-        <el-table-column prop="execution_time_ms" label="Exec Time" width="120">
+        <el-table-column prop="ip_address" :label="t('admin.auditPage.ip_address')" width="140" />
+        <el-table-column prop="execution_time_ms" :label="t('admin.auditPage.exec_time')" width="120">
           <template #default="{ row }">
             {{ row.execution_time_ms }}ms
           </template>
         </el-table-column>
-        <el-table-column prop="created_at" label="Timestamp" width="180">
+        <el-table-column prop="created_at" :label="t('admin.auditPage.timestamp')" width="180">
           <template #default="{ row }">
             {{ formatDate(row.created_at) }}
           </template>
         </el-table-column>
-        <el-table-column label="Actions" width="100" fixed="right">
+        <el-table-column :label="t('common.actions')" width="100" fixed="right">
           <template #default="{ row }">
             <el-button size="small" type="primary" @click="viewDetails(row)">
-              Details
+              {{ t('admin.auditPage.details') }}
             </el-button>
           </template>
         </el-table-column>
@@ -139,38 +139,38 @@
     </el-card>
 
     <!-- Details Dialog -->
-    <el-dialog v-model="showDetailsDialog" title="Audit Log Details" width="800px" class="audit-detail-dialog">
+    <el-dialog v-model="showDetailsDialog" :title="t('admin.auditPage.details_title')" width="800px" class="audit-detail-dialog">
       <template v-if="selectedLog">
         <el-descriptions :column="1" border>
-          <el-descriptions-item label="Log ID">{{ selectedLog.id }}</el-descriptions-item>
-          <el-descriptions-item label="Action">{{ selectedLog.action }}</el-descriptions-item>
-          <el-descriptions-item label="Resource Type">{{ selectedLog.resource_type }}</el-descriptions-item>
-          <el-descriptions-item label="Resource ID">{{ selectedLog.resource_id }}</el-descriptions-item>
-          <el-descriptions-item label="Request Method">{{ selectedLog.request_method }}</el-descriptions-item>
-          <el-descriptions-item label="Request Path">
+          <el-descriptions-item :label="t('admin.auditPage.log_id')">{{ selectedLog.id }}</el-descriptions-item>
+          <el-descriptions-item :label="t('admin.auditPage.action')">{{ selectedLog.action }}</el-descriptions-item>
+          <el-descriptions-item :label="t('admin.auditPage.resource_type')">{{ selectedLog.resource_type }}</el-descriptions-item>
+          <el-descriptions-item :label="t('admin.auditPage.resource_id')">{{ selectedLog.resource_id }}</el-descriptions-item>
+          <el-descriptions-item :label="t('admin.auditPage.request_method')">{{ selectedLog.request_method }}</el-descriptions-item>
+          <el-descriptions-item :label="t('admin.auditPage.request_path')">
             <span class="text-ellipsis">{{ selectedLog.request_path }}</span>
           </el-descriptions-item>
-          <el-descriptions-item label="Response Status">{{ selectedLog.response_status }}</el-descriptions-item>
-          <el-descriptions-item label="IP Address">{{ selectedLog.ip_address }}</el-descriptions-item>
-          <el-descriptions-item label="User Agent">
+          <el-descriptions-item :label="t('admin.auditPage.response_status')">{{ selectedLog.response_status }}</el-descriptions-item>
+          <el-descriptions-item :label="t('admin.auditPage.ip_address')">{{ selectedLog.ip_address }}</el-descriptions-item>
+          <el-descriptions-item :label="t('admin.auditPage.user_agent')">
             <span class="text-ellipsis">{{ selectedLog.user_agent }}</span>
           </el-descriptions-item>
-          <el-descriptions-item label="Execution Time">{{ selectedLog.execution_time_ms }}ms</el-descriptions-item>
-          <el-descriptions-item label="Error Message" v-if="selectedLog.error_message">
+          <el-descriptions-item :label="t('admin.auditPage.execution_time')">{{ selectedLog.execution_time_ms }}ms</el-descriptions-item>
+          <el-descriptions-item :label="t('admin.auditPage.error_message')" v-if="selectedLog.error_message">
             <span class="text-ellipsis">{{ selectedLog.error_message }}</span>
           </el-descriptions-item>
-          <el-descriptions-item label="Created At">{{ formatDate(selectedLog.created_at) }}</el-descriptions-item>
+          <el-descriptions-item :label="t('admin.auditPage.created_at')">{{ formatDate(selectedLog.created_at) }}</el-descriptions-item>
         </el-descriptions>
 
         <!-- JSON fields rendered outside the descriptions table for proper overflow handling -->
         <div v-if="selectedLog.old_values" class="json-section">
-          <div class="json-label">Old Values</div>
+          <div class="json-label">{{ t('admin.auditPage.old_values') }}</div>
           <div class="json-block">
             <pre>{{ JSON.stringify(selectedLog.old_values, null, 2) }}</pre>
           </div>
         </div>
         <div v-if="selectedLog.new_values" class="json-section">
-          <div class="json-label">New Values</div>
+          <div class="json-label">{{ t('admin.auditPage.new_values') }}</div>
           <div class="json-block">
             <pre>{{ JSON.stringify(selectedLog.new_values, null, 2) }}</pre>
           </div>

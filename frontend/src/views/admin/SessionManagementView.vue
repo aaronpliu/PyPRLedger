@@ -4,33 +4,33 @@
       <template #header>
         <div class="card-header">
           <div>
-            <h1>Session Management</h1>
-            <p class="card-subtitle">Inspect active login sessions and revoke them immediately.</p>
+            <h1>{{ t('admin.sessions.title') }}</h1>
+            <p class="card-subtitle">{{ t('admin.sessions.subtitle') }}</p>
           </div>
           <el-button type="primary" :loading="loading" @click="loadSessions">
-            Refresh
+            {{ t('common.refresh') }}
           </el-button>
         </div>
       </template>
 
       <el-form :inline="true" class="filter-form" @submit.prevent>
-        <el-form-item label="Username">
+        <el-form-item :label="t('admin.sessions.username')">
           <el-input
             v-model="usernameFilter"
             clearable
-            placeholder="Filter by username"
+            :placeholder="t('admin.sessions.filter_username')"
             style="width: 220px"
             @keyup.enter="loadSessions"
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" @click="loadSessions">Search</el-button>
-          <el-button @click="resetFilters">Reset</el-button>
+          <el-button type="primary" @click="loadSessions">{{ t('common.search') }}</el-button>
+          <el-button @click="resetFilters">{{ t('common.reset') }}</el-button>
         </el-form-item>
       </el-form>
 
       <el-alert
-        title="Revoking a session invalidates its refresh token immediately."
+        :title="t('admin.sessions.alert')"
         type="info"
         :closable="false"
         show-icon
@@ -38,38 +38,38 @@
       />
 
       <el-table :data="sessions" v-loading="loading" stripe>
-        <el-table-column prop="auth_user_id" label="User ID" width="100" />
-        <el-table-column prop="username" label="Username" width="180" />
-        <el-table-column label="Session" min-width="240">
+        <el-table-column prop="auth_user_id" :label="t('admin.sessions.user_id')" width="100" />
+        <el-table-column prop="username" :label="t('admin.sessions.username')" width="180" />
+        <el-table-column :label="t('admin.sessions.session')" min-width="240">
           <template #default="{ row }">
             <div class="session-id-cell">
               <span class="session-id">{{ row.session_id }}</span>
-              <el-tag v-if="row.is_current" size="small" type="success">Current</el-tag>
+              <el-tag v-if="row.is_current" size="small" type="success">{{ t('admin.sessions.current') }}</el-tag>
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="Created" width="180">
+        <el-table-column :label="t('admin.sessions.created')" width="180">
           <template #default="{ row }">
             {{ formatDate(row.created_at) }}
           </template>
         </el-table-column>
-        <el-table-column label="Last Activity" width="180">
+        <el-table-column :label="t('admin.sessions.last_activity')" width="180">
           <template #default="{ row }">
             {{ formatDate(row.last_activity_at) }}
           </template>
         </el-table-column>
-        <el-table-column label="IP Address" width="150">
+        <el-table-column :label="t('admin.sessions.ip_address')" width="150">
           <template #default="{ row }">
             {{ row.ip_address || '-' }}
           </template>
         </el-table-column>
-        <el-table-column label="Device" min-width="260">
+        <el-table-column :label="t('admin.sessions.device')" min-width="260">
           <template #default="{ row }">
             <div class="device-cell" :title="getDeviceDetails(row).rawUserAgent || ''">
               <div class="device-label-row">
                 <el-icon class="device-icon"><component :is="getDeviceIcon(row)" /></el-icon>
                 <span class="device-label">{{ getDeviceDetails(row).label }}</span>
-                <el-tag v-if="row.is_current" size="small" type="primary">This device</el-tag>
+                <el-tag v-if="row.is_current" size="small" type="primary">{{ t('admin.sessions.this_device') }}</el-tag>
                 <el-tag
                   v-if="getDeviceDetails(row).precision === 'approximate'"
                   size="small"
@@ -77,7 +77,7 @@
                   effect="plain"
                   title="This browser reports no client hints, so these values are read from its user agent and may be out of date."
                 >
-                  Approximate
+                  {{ t('admin.sessions.approximate') }}
                 </el-tag>
               </div>
               <div class="device-meta">
@@ -86,14 +86,14 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="Idle Timeout Remaining" width="190">
+        <el-table-column :label="t('admin.sessions.idle_remaining')" width="190">
           <template #default="{ row }">
             <el-tag :type="getExpiryTagType(row.expires_in_seconds)">
               {{ formatDuration(row.expires_in_seconds) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="Actions" width="140" fixed="right">
+        <el-table-column :label="t('common.actions')" width="140" fixed="right">
           <template #default="{ row }">
             <el-button
               size="small"
@@ -101,7 +101,7 @@
               :disabled="revokingSessionId === row.session_id"
               @click="handleRevoke(row)"
             >
-              {{ revokingSessionId === row.session_id ? 'Revoking...' : 'Revoke' }}
+              {{ revokingSessionId === row.session_id ? t('admin.sessions.revoking') : t('admin.sessions.revoke') }}
             </el-button>
           </template>
         </el-table-column>
@@ -109,7 +109,7 @@
 
       <el-empty
         v-if="!loading && sessions.length === 0"
-        description="No active sessions found for the current filter."
+        :description="t('admin.sessions.empty')"
       />
     </el-card>
   </div>
@@ -117,12 +117,15 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Cellphone, Monitor } from '@element-plus/icons-vue'
 import dayjs from 'dayjs'
 import { authApi } from '@/api/auth'
 import type { AuthSession } from '@/types'
 import { describeSession } from '@/utils/device'
+
+const { t } = useI18n()
 
 const loading = ref(false)
 const sessions = ref<AuthSession[]>([])
@@ -177,7 +180,7 @@ const loadSessions = async () => {
     const username = usernameFilter.value.trim() || undefined
     sessions.value = await authApi.getSessions(undefined, username)
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to load sessions'
+    const message = error instanceof Error ? error.message : t('admin.sessions.load_failed')
     ElMessage.error(message)
     sessions.value = []
   } finally {
@@ -193,18 +196,18 @@ const resetFilters = () => {
 const handleRevoke = async (session: AuthSession) => {
   try {
     await ElMessageBox.confirm(
-      `Revoke the session for ${session.username} (${session.session_id})?`,
-      'Confirm Session Revocation',
+      t('admin.sessions.revoke_confirm', { username: session.username, id: session.session_id }),
+      t('admin.sessions.revoke_confirm_title'),
       { type: 'warning' }
     )
 
     revokingSessionId.value = session.session_id
     await authApi.revokeSession(session.session_id)
-    ElMessage.success('Session revoked successfully')
+    ElMessage.success(t('admin.sessions.revoked'))
     await loadSessions()
   } catch (error) {
     if (error !== 'cancel') {
-      ElMessage.error('Failed to revoke session')
+      ElMessage.error(t('admin.sessions.revoke_failed'))
     }
   } finally {
     revokingSessionId.value = null

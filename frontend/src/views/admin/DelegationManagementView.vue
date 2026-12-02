@@ -3,21 +3,21 @@
     <el-card>
       <template #header>
         <div class="card-header">
-          <h1>Role Delegation Management</h1>
+          <h1>{{ t('admin.delegationPage.title') }}</h1>
           <el-button type="primary" @click="showCreateDialog = true">
             <el-icon><Plus /></el-icon>
-            Create Delegation
+            {{ t('admin.delegationPage.create') }}
           </el-button>
         </div>
       </template>
 
       <!-- Filters -->
       <el-form :inline="true" class="filter-form">
-        <el-form-item label="Delegator">
+        <el-form-item :label="t('admin.delegationPage.delegator')">
           <el-autocomplete
             v-model="filters.delegator_username"
             :fetch-suggestions="filterDelegators"
-            placeholder="Search by username or name..."
+            :placeholder="t('admin.delegationPage.search_user')"
             clearable
             style="width: 200px"
             @select="handleSelectDelegator"
@@ -31,11 +31,11 @@
           </el-autocomplete>
         </el-form-item>
         
-        <el-form-item label="Delegatee">
+        <el-form-item :label="t('admin.delegationPage.delegatee')">
           <el-autocomplete
             v-model="filters.delegatee_username"
             :fetch-suggestions="filterDelegatees"
-            placeholder="Search by username or name..."
+            :placeholder="t('admin.delegationPage.search_user')"
             clearable
             style="width: 200px"
             @select="handleSelectDelegatee"
@@ -49,17 +49,17 @@
           </el-autocomplete>
         </el-form-item>
         
-        <el-form-item label="Status">
-          <el-select v-model="filters.status" placeholder="All Status" clearable style="width: 150px">
-            <el-option label="Active" value="active" />
-            <el-option label="Pending" value="pending" />
-            <el-option label="Expired" value="expired" />
-            <el-option label="Revoked" value="revoked" />
+        <el-form-item :label="t('admin.delegationPage.status')">
+          <el-select v-model="filters.status" :placeholder="t('admin.delegationPage.all_status')" clearable style="width: 150px">
+            <el-option :label="t('admin.delegationPage.active')" value="active" />
+            <el-option :label="t('admin.delegationPage.pending')" value="pending" />
+            <el-option :label="t('admin.delegationPage.expired')" value="expired" />
+            <el-option :label="t('admin.delegationPage.revoked')" value="revoked" />
           </el-select>
         </el-form-item>
         
         <el-form-item>
-          <el-checkbox v-model="filters.include_expired">Include Expired</el-checkbox>
+          <el-checkbox v-model="filters.include_expired">{{ t('admin.delegationPage.include_expired') }}</el-checkbox>
         </el-form-item>
         
         <el-form-item>
@@ -67,22 +67,22 @@
             <el-icon><Search /></el-icon>
             Search
           </el-button>
-          <el-button @click="resetFilters">Reset</el-button>
+          <el-button @click="resetFilters">{{ t('common.reset') }}</el-button>
         </el-form-item>
       </el-form>
 
       <!-- Delegations Table -->
       <el-table :data="delegations" v-loading="loading" stripe>
         <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column label="Role" width="150">
+        <el-table-column :label="t('admin.delegationPage.role')" width="150">
           <template #default="{ row }">
             <el-tag :type="getRoleTagType(row.role_name || '')" size="small">
               {{ row.role_name || `Role ${row.role_id}` }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="resource_type" label="Resource Type" width="120" />
-        <el-table-column label="Delegator" width="180">
+        <el-table-column prop="resource_type" :label="t('admin.delegationPage.resource_type')" width="120" />
+        <el-table-column :label="t('admin.delegationPage.delegator')" width="180">
           <template #default="{ row }">
             <div class="user-info-cell">
               <div v-if="row.delegator_display_name" class="display-name">{{ row.delegator_display_name }}</div>
@@ -90,7 +90,7 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="Delegatee" width="180">
+        <el-table-column :label="t('admin.delegationPage.delegatee')" width="180">
           <template #default="{ row }">
             <div class="user-info-cell">
               <div v-if="row.delegatee_display_name" class="display-name">{{ row.delegatee_display_name }}</div>
@@ -98,14 +98,14 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="Status" width="120">
+        <el-table-column :label="t('admin.delegationPage.status')" width="120">
           <template #default="{ row }">
             <el-tag :type="getStatusType(row.delegation_status)">
               {{ formatStatus(row.delegation_status) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="Valid Period" min-width="220">
+        <el-table-column :label="t('admin.delegationPage.valid_period')" min-width="220">
           <template #default="{ row }">
             <div v-if="row.starts_at && row.expires_at">
               {{ formatDate(row.starts_at) }} → {{ formatDate(row.expires_at) }}
@@ -113,12 +113,12 @@
             <span v-else>-</span>
           </template>
         </el-table-column>
-        <el-table-column label="Reason" min-width="200">
+        <el-table-column :label="t('admin.delegationPage.reason')" min-width="200">
           <template #default="{ row }">
             {{ row.delegation_reason || '-' }}
           </template>
         </el-table-column>
-        <el-table-column label="Actions" width="150" fixed="right">
+        <el-table-column :label="t('common.actions')" width="150" fixed="right">
           <template #default="{ row }">
             <el-button
               v-if="row.delegation_status === 'active' || row.delegation_status === 'pending'"
@@ -126,7 +126,7 @@
               type="danger"
               @click="handleRevoke(row)"
             >
-              Revoke
+              {{ t('admin.delegationPage.revoke') }}
             </el-button>
             <span v-else style="color: var(--el-text-color-secondary);">-</span>
           </template>
@@ -138,13 +138,13 @@
       <div class="statistics">
         <el-row :gutter="20">
           <el-col :span="6">
-            <el-statistic title="Total Delegations" :value="delegations.length" />
+            <el-statistic :title="t('admin.delegationPage.total')" :value="delegations.length" />
           </el-col>
           <el-col :span="6">
-            <el-statistic title="Active" :value="activeCount" />
+            <el-statistic :title="t('admin.delegationPage.active')" :value="activeCount" />
           </el-col>
           <el-col :span="6">
-            <el-statistic title="Pending" :value="pendingCount" />
+            <el-statistic :title="t('admin.delegationPage.pending')" :value="pendingCount" />
           </el-col>
           <el-col :span="6">
             <el-statistic title="Expired/Revoked" :value="inactiveCount" />
@@ -154,7 +154,7 @@
     </el-card>
 
     <!-- Create Delegation Dialog -->
-    <el-dialog v-model="showCreateDialog" title="Create Role Delegation" width="800px">
+    <el-dialog v-model="showCreateDialog" :title="t('admin.delegationPage.create_title')" width="800px">
       <DelegationForm
         ref="delegationFormRef"
         :current-user-id="authStore.user?.id || 0"
@@ -163,9 +163,9 @@
       />
       
       <template #footer>
-        <el-button @click="showCreateDialog = false">Cancel</el-button>
+        <el-button @click="showCreateDialog = false">{{ t('common.cancel') }}</el-button>
         <el-button type="primary" :loading="creating" @click="handleConfirmCreate">
-          Create Delegation
+          {{ t('admin.delegationPage.create') }}
         </el-button>
       </template>
     </el-dialog>
@@ -178,9 +178,11 @@ import { Plus, Search } from '@element-plus/icons-vue'
 import { rbacApi, type DelegationResponse, type DelegationListQuery } from '@/api/rbac'
 import { useAuthStore } from '@/stores/auth'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { useI18n } from 'vue-i18n'
 import dayjs from 'dayjs'
 import DelegationForm from '@/components/delegation/DelegationForm.vue'
 
+const { t } = useI18n()
 const authStore = useAuthStore()
 const loading = ref(false)
 const creating = ref(false)
@@ -215,12 +217,12 @@ const formatDate = (dateStr: string) => {
 }
 
 const formatStatus = (status?: string | null): string => {
-  if (!status) return 'Unknown'
+  if (!status) return t('admin.delegationPage.unknown')
   const statusMap: Record<string, string> = {
-    active: 'Active',
-    pending: 'Pending',
-    expired: 'Expired',
-    revoked: 'Revoked',
+    active: t('admin.delegationPage.active'),
+    pending: t('admin.delegationPage.pending'),
+    expired: t('admin.delegationPage.expired'),
+    revoked: t('admin.delegationPage.revoked'),
   }
   return statusMap[status] || status
 }
@@ -327,7 +329,7 @@ const loadDelegations = async () => {
     }
     delegations.value = await rbacApi.listDelegations(params)
   } catch (error) {
-    ElMessage.error('Failed to load delegations')
+    ElMessage.error(t('admin.delegationPage.load_failed'))
   } finally {
     loading.value = false
   }
@@ -348,17 +350,17 @@ const resetFilters = () => {
 const handleRevoke = async (row: DelegationResponse) => {
   try {
     await ElMessageBox.confirm(
-      `Are you sure you want to revoke delegation #${row.id}?`,
-      'Confirm Revoke',
+      t('admin.delegationPage.revoke_confirm', { id: row.id }),
+      t('admin.delegationPage.revoke_confirm_title'),
       { type: 'warning' }
     )
     
-    await rbacApi.revokeDelegation(row.id, { reason: 'Revoked by admin' })
-    ElMessage.success('Delegation revoked successfully')
+    await rbacApi.revokeDelegation(row.id, { reason: t('admin.delegationPage.revoked_by_admin') })
+    ElMessage.success(t('admin.delegationPage.revoke_done'))
     loadDelegations()
   } catch (error) {
     if (error !== 'cancel') {
-      ElMessage.error('Failed to revoke delegation')
+      ElMessage.error(t('admin.delegationPage.revoke_failed'))
     }
   }
 }
@@ -376,7 +378,7 @@ const handleConfirmCreate = async () => {
     creating.value = true
     await rbacApi.createDelegation(pendingDelegationData.value)
     
-    ElMessage.success('Delegation created successfully')
+    ElMessage.success(t('admin.delegationPage.create_done'))
     showCreateDialog.value = false
     pendingDelegationData.value = null
     
@@ -389,7 +391,7 @@ const handleConfirmCreate = async () => {
   } catch (error: any) {
     // Don't show permission errors
     if (error?.response?.status !== 403) {
-      ElMessage.error(error?.response?.data?.detail || 'Failed to create delegation')
+      ElMessage.error(error?.response?.data?.detail || t('admin.delegationPage.create_failed'))
     }
   } finally {
     creating.value = false

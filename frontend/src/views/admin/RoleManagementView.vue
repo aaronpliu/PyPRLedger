@@ -14,14 +14,14 @@
       <!-- Roles Table -->
       <el-table :data="roles" v-loading="loading" stripe>
         <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column prop="name" label="Role Name" width="200" />
-        <el-table-column prop="description" label="Description" min-width="250" />
-        <el-table-column prop="created_at" label="Created" width="180">
+        <el-table-column prop="name" :label="t('admin.rolePage.name')" width="200" />
+        <el-table-column prop="description" :label="t('common.description')" min-width="250" />
+        <el-table-column prop="created_at" :label="t('common.created')" width="180">
           <template #default="{ row }">
             {{ formatDate(row.created_at) }}
           </template>
         </el-table-column>
-        <el-table-column label="Actions" width="100" fixed="right" align="right">
+        <el-table-column :label="t('common.actions')" width="100" fixed="right" align="right">
           <template #default="{ row }">
             <el-tooltip :content="t('common.edit')" placement="top">
               <el-button link type="primary" @click="editRole(row)">
@@ -41,38 +41,38 @@
     <!-- Create/Edit Role Dialog -->
     <el-dialog
       v-model="showCreateDialog"
-      :title="editingRole ? 'Edit Role' : 'Add New Role'"
+      :title="editingRole ? t('admin.rolePage.edit_title') : t('admin.rolePage.add_title')"
       width="700px"
     >
       <el-form :model="roleForm" :rules="roleRules" ref="roleFormRef" label-width="120px">
-        <el-form-item label="Role Name" prop="name">
-          <el-input v-model="roleForm.name" placeholder="e.g., Admin, Reviewer" />
+        <el-form-item :label="t('admin.rolePage.name')" prop="name">
+          <el-input v-model="roleForm.name" :placeholder="t('admin.rolePage.name_placeholder')" />
         </el-form-item>
         
-        <el-form-item label="Description">
+        <el-form-item :label="t('common.description')">
           <el-input
             v-model="roleForm.description"
             type="textarea"
             :rows="3"
-            placeholder="Role description..."
+            :placeholder="t('admin.rolePage.description_placeholder')"
           />
         </el-form-item>
         
-        <el-form-item label="Permissions">
+        <el-form-item :label="t('admin.rolePage.permissions')">
           <el-checkbox-group v-model="roleForm.permissions">
-            <el-checkbox label="read">Read</el-checkbox>
-            <el-checkbox label="create">Create</el-checkbox>
-            <el-checkbox label="update">Update</el-checkbox>
-            <el-checkbox label="delete">Delete</el-checkbox>
-            <el-checkbox label="admin">Admin</el-checkbox>
+            <el-checkbox label="read">{{ t('admin.rolePage.perm_read') }}</el-checkbox>
+            <el-checkbox label="create">{{ t('admin.rolePage.perm_create') }}</el-checkbox>
+            <el-checkbox label="update">{{ t('admin.rolePage.perm_update') }}</el-checkbox>
+            <el-checkbox label="delete">{{ t('admin.rolePage.perm_delete') }}</el-checkbox>
+            <el-checkbox label="admin">{{ t('admin.rolePage.perm_admin') }}</el-checkbox>
           </el-checkbox-group>
         </el-form-item>
       </el-form>
       
       <template #footer>
-        <el-button @click="showCreateDialog = false">Cancel</el-button>
+        <el-button @click="showCreateDialog = false">{{ t('common.cancel') }}</el-button>
         <el-button type="primary" :loading="saving" @click="handleSave">
-          {{ editingRole ? 'Update' : 'Create' }}
+          {{ editingRole ? t('common.update') : t('common.create') }}
         </el-button>
       </template>
     </el-dialog>
@@ -105,8 +105,8 @@ const roleForm = reactive({
 
 const roleRules: FormRules = {
   name: [
-    { required: true, message: 'Please input role name', trigger: 'blur' },
-    { min: 2, max: 50, message: 'Length should be 2 to 50 characters', trigger: 'blur' },
+    { required: true, message: t('admin.rolePage.name_required'), trigger: 'blur' },
+    { min: 2, max: 50, message: t('admin.rolePage.name_length'), trigger: 'blur' },
   ],
 }
 
@@ -120,7 +120,7 @@ const loadRoles = async () => {
     const data = await rbacApi.getRoles()
     roles.value = data
   } catch (error) {
-    ElMessage.error('Failed to load roles')
+    ElMessage.error(t('admin.rolePage.load_failed'))
   } finally {
     loading.value = false
   }
@@ -152,7 +152,7 @@ const handleSave = async () => {
               return acc
             }, {} as Record<string, string[]>),
           })
-          ElMessage.success('Role updated successfully')
+          ElMessage.success(t('admin.rolePage.updated'))
         } else {
           // Create new role
           await rbacApi.createRole({
@@ -163,14 +163,14 @@ const handleSave = async () => {
               return acc
             }, {} as Record<string, string[]>),
           })
-          ElMessage.success('Role created successfully')
+          ElMessage.success(t('admin.rolePage.created'))
         }
         
         showCreateDialog.value = false
         resetForm()
         loadRoles()
       } catch (error) {
-        ElMessage.error(editingRole.value ? 'Failed to update role' : 'Failed to create role')
+        ElMessage.error(editingRole.value ? t('admin.rolePage.update_failed') : t('admin.rolePage.create_failed'))
       } finally {
         saving.value = false
       }
@@ -181,17 +181,19 @@ const handleSave = async () => {
 const confirmDelete = async (role: Role) => {
   try {
     await ElMessageBox.confirm(
-      `Are you sure you want to delete role "${role.name}"?`,
-      'Confirm Delete',
+      t('admin.rolePage.delete_confirm', { name: role.name }),
+      t('common.confirm_delete'),
       { type: 'warning' }
     )
-    
-    // TODO: Implement delete API when available
-    ElMessage.success('Role deleted successfully')
+
+    // The RBAC API can revoke a role from a user, but it has no route that
+    // deletes a role - so this button used to claim success and change nothing.
+    // Until the endpoint exists, the action says so instead of lying.
+    ElMessage.warning(t('admin.rolePage.delete_unavailable'))
     loadRoles()
   } catch (error) {
     if (error !== 'cancel') {
-      ElMessage.error('Failed to delete role')
+      ElMessage.error(t('admin.rolePage.delete_failed'))
     }
   }
 }

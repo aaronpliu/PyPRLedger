@@ -185,37 +185,37 @@ onMounted(() => {
 
       <!-- Filters -->
       <el-form :inline="true" class="filter-form">
-        <el-form-item label="Date From">
+        <el-form-item :label="t('admin.validationPage.date_from')">
           <el-date-picker
             v-model="dateFrom"
             type="datetime"
-            placeholder="Select start date"
+            :placeholder="t('admin.validationPage.select_start')"
             format="YYYY-MM-DD HH:mm:ss"
             value-format="YYYY-MM-DDTHH:mm:ss"
             style="width: 200px"
           />
         </el-form-item>
-        <el-form-item label="Date To">
+        <el-form-item :label="t('admin.validationPage.date_to')">
           <el-date-picker
             v-model="dateTo"
             type="datetime"
-            placeholder="Select end date"
+            :placeholder="t('admin.validationPage.select_end')"
             format="YYYY-MM-DD HH:mm:ss"
             value-format="YYYY-MM-DDTHH:mm:ss"
             style="width: 200px"
           />
         </el-form-item>
-        <el-form-item label="Project">
+        <el-form-item :label="t('admin.validationPage.project')">
           <el-input
             v-model="projectKey"
-            placeholder="Enter project key"
+            :placeholder="t('admin.validationPage.enter_project')"
             clearable
             style="width: 150px"
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" @click="loadValidationData">Apply</el-button>
-          <el-button @click="resetFilters">Reset</el-button>
+          <el-button type="primary" @click="loadValidationData">{{ t('common.apply') }}</el-button>
+          <el-button @click="resetFilters">{{ t('common.reset') }}</el-button>
         </el-form-item>
       </el-form>
 
@@ -229,7 +229,7 @@ onMounted(() => {
             </div>
             <div class="metric-info">
               <div class="metric-value">{{ validationData?.total_attempted || 0 }}</div>
-              <div class="metric-label">Total Attempted</div>
+              <div class="metric-label">{{ t('admin.validationPage.total_attempted') }}</div>
             </div>
           </div>
         </el-card>
@@ -243,7 +243,7 @@ onMounted(() => {
             </div>
             <div class="metric-info">
               <div class="metric-value">{{ validationData?.total_successful || 0 }}</div>
-              <div class="metric-label">Successful</div>
+              <div class="metric-label">{{ t('admin.validationPage.successful') }}</div>
             </div>
           </div>
         </el-card>
@@ -257,7 +257,7 @@ onMounted(() => {
             </div>
             <div class="metric-info">
               <div class="metric-value">{{ validationData?.total_failed || 0 }}</div>
-              <div class="metric-label">Failed</div>
+              <div class="metric-label">{{ t('admin.validationPage.failed') }}</div>
             </div>
           </div>
         </el-card>
@@ -279,7 +279,7 @@ onMounted(() => {
               <div class="metric-value" :style="{ color: successRateColor }">
                 {{ validationData?.success_rate.toFixed(2) || 0 }}%
               </div>
-              <div class="metric-label">Success Rate</div>
+              <div class="metric-label">{{ t('admin.validationPage.success_rate') }}</div>
             </div>
           </div>
         </el-card>
@@ -289,7 +289,7 @@ onMounted(() => {
       <!-- Failed Reviews Section -->
       <div class="failed-reviews-section">
         <div class="section-header">
-          <h3>Failed Reviews</h3>
+          <h3>{{ t('admin.validationPage.failed_reviews') }}</h3>
           <el-tag type="danger" size="large">
             {{ validationData?.failed_reviews.length || 0 }} Failed
           </el-tag>
@@ -307,7 +307,7 @@ onMounted(() => {
           </template>
         </el-table-column>
         
-        <el-table-column label="Pull Request" min-width="150">
+        <el-table-column :label="t('admin.validationPage.pull_request')" min-width="150">
           <template #default="{ row }">
             <div class="pr-info">
               <div class="pr-id">{{ row.request_payload.pull_request_id || '-' }}</div>
@@ -318,19 +318,19 @@ onMounted(() => {
           </template>
         </el-table-column>
 
-        <el-table-column label="PR User" width="120">
+        <el-table-column :label="t('admin.validationPage.pr_user')" width="120">
           <template #default="{ row }">
             {{ row.request_payload.pull_request_user || '-' }}
           </template>
         </el-table-column>
 
-        <el-table-column label="Reviewer" width="120">
+        <el-table-column :label="t('admin.validationPage.reviewer')" width="120">
           <template #default="{ row }">
             {{ row.request_payload.reviewer || '-' }}
           </template>
         </el-table-column>
 
-        <el-table-column label="Error" min-width="250">
+        <el-table-column :label="t('admin.validationPage.error')" min-width="250">
           <template #default="{ row }">
             <el-tooltip
               :content="getErrorMessage(row)"
@@ -345,7 +345,7 @@ onMounted(() => {
           </template>
         </el-table-column>
 
-        <el-table-column label="Created" width="150">
+        <el-table-column :label="t('admin.validationPage.created')" width="150">
           <template #default="{ row }">
             <div class="time-info">
               <div>{{ formatDate(row.created_date) }}</div>
@@ -354,7 +354,7 @@ onMounted(() => {
           </template>
         </el-table-column>
 
-        <el-table-column label="Actions" width="180" fixed="right">
+        <el-table-column :label="t('common.actions')" width="180" fixed="right">
           <template #default="{ row }">
             <div class="actions-cell">
               <el-button
@@ -363,7 +363,7 @@ onMounted(() => {
                 :loading="retrying === row.id"
                 @click="handleRetry(row)"
               >
-                Retry
+                {{ t('admin.validationPage.retry') }}
               </el-button>
               <el-button
                 type="danger"
@@ -372,7 +372,7 @@ onMounted(() => {
                 :disabled="retrying === row.id"
                 @click="handleDelete(row)"
               >
-                Delete
+                {{ t('common.delete') }}
               </el-button>
             </div>
           </template>

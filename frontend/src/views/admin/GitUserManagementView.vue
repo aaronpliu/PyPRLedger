@@ -13,10 +13,10 @@
 
       <!-- Search and Filters -->
       <el-form :inline="true" class="filter-form">
-        <el-form-item label="Search">
+        <el-form-item :label="t('admin.gitUserPage.search')">
           <el-input
             v-model="searchQuery"
-            placeholder="Search by username or display name"
+            :placeholder="t('admin.gitUserPage.search_placeholder')"
             clearable
             style="width: 280px"
             @clear="handleSearchClear"
@@ -30,17 +30,17 @@
           </el-input>
         </el-form-item>
 
-        <el-form-item label="Status">
-          <el-select v-model="statusFilter" placeholder="All" clearable style="width: 130px" @change="applyFilters">
-            <el-option label="Active" :value="true" />
-            <el-option label="Inactive" :value="false" />
+        <el-form-item :label="t('admin.gitUserPage.status')">
+          <el-select v-model="statusFilter" :placeholder="t('admin.gitUserPage.all')" clearable style="width: 130px" @change="applyFilters">
+            <el-option :label="t('admin.gitUserPage.active')" :value="true" />
+            <el-option :label="t('admin.gitUserPage.inactive')" :value="false" />
           </el-select>
         </el-form-item>
 
-        <el-form-item label="Reviewer">
-          <el-select v-model="reviewerFilter" placeholder="All" clearable style="width: 130px" @change="applyFilters">
-            <el-option label="Reviewer" :value="true" />
-            <el-option label="Not Reviewer" :value="false" />
+        <el-form-item :label="t('admin.gitUserPage.reviewer')">
+          <el-select v-model="reviewerFilter" :placeholder="t('admin.gitUserPage.all')" clearable style="width: 130px" @change="applyFilters">
+            <el-option :label="t('admin.gitUserPage.reviewer')" :value="true" />
+            <el-option :label="t('admin.gitUserPage.not_reviewer')" :value="false" />
           </el-select>
         </el-form-item>
       </el-form>
@@ -48,35 +48,35 @@
       <!-- Users Table -->
       <el-table :data="users" v-loading="loading" stripe>
         <el-table-column prop="id" label="ID" width="70" />
-        <el-table-column prop="user_id" label="User ID" width="80" />
-        <el-table-column prop="username" label="Username" width="150" />
-        <el-table-column prop="display_name" label="Display Name" min-width="160" />
-        <el-table-column prop="email_address" label="Email" min-width="200" show-overflow-tooltip />
-        <el-table-column label="Active" width="90">
+        <el-table-column prop="user_id" :label="t('admin.gitUserPage.user_id')" width="80" />
+        <el-table-column prop="username" :label="t('admin.gitUserPage.username')" width="150" />
+        <el-table-column prop="display_name" :label="t('admin.gitUserPage.display_name')" min-width="160" />
+        <el-table-column prop="email_address" :label="t('admin.gitUserPage.email')" min-width="200" show-overflow-tooltip />
+        <el-table-column :label="t('admin.gitUserPage.active')" width="90">
           <template #default="{ row }">
             <el-tag :type="row.active ? 'success' : 'danger'" size="small">
               {{ row.active ? 'Yes' : 'No' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="Reviewer" width="100">
+        <el-table-column :label="t('admin.gitUserPage.reviewer')" width="100">
           <template #default="{ row }">
             <el-tag :type="row.is_reviewer ? 'primary' : 'info'" size="small" effect="plain">
               {{ row.is_reviewer ? 'Yes' : 'No' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="Created" width="160">
+        <el-table-column :label="t('admin.gitUserPage.created')" width="160">
           <template #default="{ row }">
             {{ formatDate(row.created_date) }}
           </template>
         </el-table-column>
-        <el-table-column label="Updated" width="160">
+        <el-table-column :label="t('admin.gitUserPage.updated')" width="160">
           <template #default="{ row }">
             {{ formatDate(row.updated_date) }}
           </template>
         </el-table-column>
-        <el-table-column label="Actions" width="150" fixed="right">
+        <el-table-column :label="t('common.actions')" width="150" fixed="right">
           <template #default="{ row }">
             <div class="action-btns">
               <el-button size="small" type="primary" @click="handleEdit(row)">
@@ -84,10 +84,10 @@
                 Edit
               </el-button>
               <el-dropdown trigger="click" @command="(command: string) => handleAction(command, row)">
-                <el-button size="small" :icon="MoreFilled" title="More" :aria-label="t('admin.more_actions', 'More actions')" />
+                <el-button size="small" :icon="MoreFilled" :title="t('common.more')" :aria-label="t('admin.more_actions', 'More actions')" />
                 <template #dropdown>
                   <el-dropdown-menu>
-                    <el-dropdown-item :command="'projects'">Projects</el-dropdown-item>
+                    <el-dropdown-item :command="'projects'">{{ t('admin.gitUserPage.projects') }}</el-dropdown-item>
                     <el-dropdown-item :command="'toggle'">
                       {{ row.is_reviewer ? 'Unset Reviewer' : 'Set Reviewer' }}
                     </el-dropdown-item>
@@ -117,27 +117,27 @@
     </el-card>
 
     <!-- Create Git User Dialog -->
-    <el-dialog v-model="showCreateDialog" title="Add Git User" width="550px">
+    <el-dialog v-model="showCreateDialog" :title="t('admin.gitUserPage.add_title')" width="550px">
       <el-form :model="createForm" :rules="createRules" ref="createFormRef" label-width="140px">
-        <el-form-item label="User ID" prop="user_id">
+        <el-form-item :label="t('admin.gitUserPage.user_id')" prop="user_id">
           <el-input-number v-model="createForm.user_id" :min="1" style="width: 100%" placeholder="Business ID (e.g., GitHub user ID)" />
         </el-form-item>
-        <el-form-item label="Username" prop="username">
-          <el-input v-model="createForm.username" placeholder="Enter username" />
+        <el-form-item :label="t('admin.gitUserPage.username')" prop="username">
+          <el-input v-model="createForm.username" :placeholder="t('admin.gitUserPage.enter_username')" />
         </el-form-item>
-        <el-form-item label="Display Name" prop="display_name">
-          <el-input v-model="createForm.display_name" placeholder="Enter display name" />
+        <el-form-item :label="t('admin.gitUserPage.display_name')" prop="display_name">
+          <el-input v-model="createForm.display_name" :placeholder="t('admin.gitUserPage.enter_display_name')" />
         </el-form-item>
-        <el-form-item label="Email" prop="email_address">
-          <el-input v-model="createForm.email_address" placeholder="Enter email address" />
+        <el-form-item :label="t('admin.gitUserPage.email')" prop="email_address">
+          <el-input v-model="createForm.email_address" :placeholder="t('admin.gitUserPage.enter_email')" />
         </el-form-item>
-        <el-form-item label="Is Reviewer">
+        <el-form-item :label="t('admin.gitUserPage.is_reviewer')">
           <el-switch v-model="createForm.is_reviewer" />
         </el-form-item>
       </el-form>
       <template #footer>
         <span class="dialog-footer">
-          <el-button @click="showCreateDialog = false">Cancel</el-button>
+          <el-button @click="showCreateDialog = false">{{ t('common.cancel') }}</el-button>
           <el-button type="primary" :loading="creating" @click="handleCreate">
             Create
           </el-button>
@@ -146,24 +146,24 @@
     </el-dialog>
 
     <!-- Edit Git User Dialog -->
-    <el-dialog v-model="showEditDialog" title="Edit Git User" width="550px">
+    <el-dialog v-model="showEditDialog" :title="t('admin.gitUserPage.edit_title')" width="550px">
       <el-form :model="editForm" :rules="editRules" ref="editFormRef" label-width="140px">
-        <el-form-item label="Username">
+        <el-form-item :label="t('admin.gitUserPage.username')">
           <el-input :model-value="editForm.username" disabled />
         </el-form-item>
-        <el-form-item label="Display Name" prop="display_name">
-          <el-input v-model="editForm.display_name" placeholder="Enter display name" />
+        <el-form-item :label="t('admin.gitUserPage.display_name')" prop="display_name">
+          <el-input v-model="editForm.display_name" :placeholder="t('admin.gitUserPage.enter_display_name')" />
         </el-form-item>
-        <el-form-item label="Email" prop="email_address">
-          <el-input v-model="editForm.email_address" placeholder="Enter email address" />
+        <el-form-item :label="t('admin.gitUserPage.email')" prop="email_address">
+          <el-input v-model="editForm.email_address" :placeholder="t('admin.gitUserPage.enter_email')" />
         </el-form-item>
-        <el-form-item label="Active">
+        <el-form-item :label="t('admin.gitUserPage.active')">
           <el-switch v-model="editForm.active" />
         </el-form-item>
       </el-form>
       <template #footer>
         <span class="dialog-footer">
-          <el-button @click="showEditDialog = false">Cancel</el-button>
+          <el-button @click="showEditDialog = false">{{ t('common.cancel') }}</el-button>
           <el-button type="primary" :loading="updating" @click="handleUpdate">
             Save
           </el-button>
@@ -310,7 +310,7 @@ const loadUsers = async () => {
     total.value = resp.total
   } catch (error) {
     console.error('Failed to load git users:', error)
-    ElMessage.error('Failed to load git users')
+    ElMessage.error(t('admin.gitUserPage.load_failed'))
   } finally {
     loading.value = false
   }
@@ -331,7 +331,7 @@ const handleCreate = async () => {
         email_address: createForm.email_address,
         is_reviewer: createForm.is_reviewer,
       })
-      ElMessage.success('Git user created successfully')
+      ElMessage.success(t('admin.gitUserPage.created_ok'))
       showCreateDialog.value = false
       createForm.user_id = 1
       createForm.username = ''
@@ -343,7 +343,7 @@ const handleCreate = async () => {
       currentPage.value = 1
       loadUsers()
     } catch (error: any) {
-      ElMessage.error(error.response?.data?.detail?.message || 'Failed to create git user')
+      ElMessage.error(error.response?.data?.detail?.message || t('admin.gitUserPage.create_failed'))
     } finally {
       creating.value = false
     }
@@ -374,12 +374,12 @@ const handleUpdate = async () => {
         email_address: editForm.email_address,
         active: editForm.active,
       })
-      ElMessage.success('Git user updated successfully')
+      ElMessage.success(t('admin.gitUserPage.updated_ok'))
       showEditDialog.value = false
       editingUser.value = null
       loadUsers()
     } catch (error: any) {
-      ElMessage.error(error.response?.data?.detail?.message || 'Failed to update git user')
+      ElMessage.error(error.response?.data?.detail?.message || t('admin.gitUserPage.update_failed'))
     } finally {
       updating.value = false
     }
@@ -387,20 +387,20 @@ const handleUpdate = async () => {
 }
 
 const handleToggleReviewer = async (user: GitUser) => {
-  const action = user.is_reviewer ? 'unset reviewer' : 'set as reviewer'
+  const action = user.is_reviewer ? t('admin.gitUserPage.unset_reviewer') : t('admin.gitUserPage.set_reviewer')
   try {
     await ElMessageBox.confirm(
-      `Are you sure you want to ${action} "${user.username}"?`,
-      'Confirm',
+      t('admin.gitUserPage.toggle_confirm', { action, name: user.username }),
+      t('admin.gitUserPage.toggle_confirm_title'),
       { type: 'warning' }
     )
 
     await usersApi.toggleReviewerStatus(user.id)
-    ElMessage.success(`Reviewer status toggled for "${user.username}"`)
+    ElMessage.success(t('admin.gitUserPage.toggle_ok', { name: user.username }))
     loadUsers()
   } catch (error: any) {
     if (error !== 'cancel') {
-      ElMessage.error(error.response?.data?.detail?.message || 'Failed to toggle reviewer status')
+      ElMessage.error(error.response?.data?.detail?.message || t('admin.gitUserPage.toggle_failed'))
     }
   }
 }
@@ -418,24 +418,22 @@ const handleAction = (command: string, user: GitUser) => {
 const handleDelete = async (user: GitUser) => {
   try {
     await ElMessageBox.confirm(
-      `Are you sure you want to permanently delete git user "${user.username}"?\n\n` +
-      `This will also remove all associated review assignments and scores.\n` +
-      `This action CANNOT be undone.`,
-      'Permanently Delete Git User',
+      t('admin.gitUserPage.delete_confirm', { name: user.username }),
+      t('admin.gitUserPage.delete_confirm_title'),
       {
         type: 'warning',
-        confirmButtonText: 'Yes, delete permanently',
+        confirmButtonText: t('admin.gitUserPage.delete_confirm_button'),
         confirmButtonClass: 'el-button--danger',
-        cancelButtonText: 'Cancel',
+        cancelButtonText: t('common.cancel'),
       }
     )
 
     await usersApi.deleteGitUser(user.id)
-    ElMessage.success(`Git user "${user.username}" deleted permanently`)
+    ElMessage.success(t('admin.gitUserPage.delete_ok', { name: user.username }))
     loadUsers()
   } catch (error: any) {
     if (error !== 'cancel') {
-      ElMessage.error(error.response?.data?.detail?.message || 'Failed to delete git user')
+      ElMessage.error(error.response?.data?.detail?.message || t('admin.gitUserPage.delete_failed'))
     }
   }
 }
