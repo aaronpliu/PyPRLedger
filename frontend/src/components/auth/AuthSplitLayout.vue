@@ -94,7 +94,11 @@ const brandPoints = computed(() => [
 .auth-split {
   position: relative;
   display: flex;
+  /* vh is the fallback; dvh is what mobile browsers need, since their chrome
+     shrinks the visual viewport and a 100vh page ends up taller than the
+     screen. Declared for everyone, not only for reduced-motion readers. */
   min-height: 100vh;
+  min-height: 100dvh;
   /* One navy canvas carries both halves: whatever divides them is content,
      not a painted boundary. Two steps lighter than the old near-black so
      the page reads deep blue rather than charcoal */
@@ -451,7 +455,9 @@ const brandPoints = computed(() => [
        the DOM, so the order is put back explicitly here */
     order: -1;
     width: auto;
-    padding: 32px 24px;
+    /* the right gutter keeps the lockup clear of the fixed switcher tile
+       (~68px wide, 16px from the edge), which stays pinned to the corner */
+    padding: 32px 88px 32px 24px;
   }
 
   .brand-content {
@@ -480,9 +486,5 @@ const brandPoints = computed(() => [
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .auth-split {
-    min-height: 100dvh;
-  }
-}
+
 </style>

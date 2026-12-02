@@ -167,6 +167,7 @@
     "update_password": "更新密码",
     "already_have_account": "已有账户？",
     "dont_have_account": "还没有账户？",
+    "forgot_password": "忘记密码？请联系管理员重置。",
     "member_since": "加入时间",
     "last_login": "最后登录",
     "status": "状态",

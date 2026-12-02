@@ -33,6 +33,7 @@
               :placeholder="t('auth.username_placeholder')"
               size="large"
               clearable
+              :disabled="loading"
             >
               <template #prefix>
                 <el-icon><User /></el-icon>
@@ -51,12 +52,28 @@
               :placeholder="t('auth.password_placeholder')"
               size="large"
               show-password
+              :disabled="loading"
             >
               <template #prefix>
                 <el-icon><Lock /></el-icon>
               </template>
             </el-input>
           </el-form-item>
+
+          <!-- The message sits above the button: the eye is on the button
+               after a failed attempt, and an alert inserted below it pushed
+               the footer down while the reader was looking elsewhere -->
+          <div class="error-slot" role="alert" aria-live="assertive">
+            <el-alert
+              v-if="loginError"
+              :title="loginError"
+              type="error"
+              :closable="true"
+              @close="loginError = ''"
+              show-icon
+              class="inline-error"
+            />
+          </div>
 
           <el-form-item>
             <!-- native-type submit: Enter works from either field, and the
@@ -71,18 +88,9 @@
               {{ loading ? t('common.logging_in') : t('common.login') }}
             </el-button>
           </el-form-item>
-          
-          <!-- Inline Error Message -->
-          <el-alert
-            v-if="loginError"
-            :title="loginError"
-            type="error"
-            :closable="true"
-            @close="loginError = ''"
-            show-icon
-            class="inline-error"
-          />
-          
+
+          <p class="auth-hint">{{ t('auth.forgot_password') }}</p>
+
           <div class="auth-footer" v-if="registrationEnabled">
             <span>{{ t('auth.dont_have_account') }}</span>
             <router-link to="/register" class="auth-link">{{ t('common.register') }}</router-link>
@@ -342,9 +350,14 @@ const handleLogin = async () => {
 }
 
 /* Inline Error Message */
+.error-slot {
+  /* the slot itself is invisible: it only exists so assistive tech has a
+     live region to announce into before anything is in it */
+  display: block;
+}
+
 .inline-error {
-  margin-top: 16px;
-  margin-bottom: 0;
+  margin: 0 0 14px;
   border-radius: 8px;
   animation: slideDown 0.3s ease;
 }
@@ -364,13 +377,24 @@ const handleLogin = async () => {
   transform: translateY(0);
 }
 
+/* The only way back in for a forgotten password: stated plainly, since the
+   page can do nothing about it by itself */
+.auth-hint {
+  margin: 4px 0 0;
+  text-align: center;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  /* regular, not secondary: the hint is instruction text, not decoration */
+  color: var(--el-text-color-regular);
+}
+
 /* Footer */
 .auth-footer {
   text-align: center;
   margin-top: 16px;
   padding-top: 16px;
   border-top: 1px solid var(--el-border-color-lighter);
-  color: var(--el-text-color-secondary);
+  color: var(--el-text-color-regular);
   font-size: 0.9rem;
 }
 

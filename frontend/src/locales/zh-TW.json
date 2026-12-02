@@ -167,6 +167,7 @@
     "update_password": "更新密碼",
     "already_have_account": "已有帳戶？",
     "dont_have_account": "還沒有帳戶？",
+    "forgot_password": "忘記密碼？請聯絡管理員重設。",
     "member_since": "加入時間",
     "last_login": "最後登入",
     "status": "狀態",

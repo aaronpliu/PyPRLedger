@@ -167,6 +167,7 @@
     "update_password": "Update Password",
     "already_have_account": "Already have an account?",
     "dont_have_account": "Don't have an account?",
+    "forgot_password": "Forgot your password? Ask an administrator to reset it.",
     "member_since": "Member Since",
     "last_login": "Last Login",
     "status": "Status",
