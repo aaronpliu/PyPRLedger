@@ -63,9 +63,28 @@
         </el-form-item>
       </el-form>
 
-      <!-- Summary Cards: the fetch already tracked `loading`, but nothing was
-           showing it - the page sat blank while the numbers were on their way -->
-      <el-row v-loading="loading" :gutter="20" class="summary-cards">
+      <!-- Summary Cards: four placeholders of the same shape while the numbers
+           are on their way - the layout no longer jumps when they land, and the
+           page never shows a stock 0.0 as if it were an answer -->
+      <el-row v-if="loading" :gutter="20" class="summary-cards" aria-busy="true">
+        <el-col v-for="n in 4" :key="n" :span="6">
+          <el-card shadow="hover" class="summary-card theme-aware-card">
+            <el-skeleton animated>
+              <template #template>
+                <div class="summary-content">
+                  <el-skeleton-item variant="circle" class="skeleton-icon" />
+                  <div class="summary-info">
+                    <el-skeleton-item variant="h3" class="skeleton-value" />
+                    <el-skeleton-item variant="text" class="skeleton-label" />
+                  </div>
+                </div>
+              </template>
+            </el-skeleton>
+          </el-card>
+        </el-col>
+      </el-row>
+
+      <el-row v-else :gutter="20" class="summary-cards">
         <el-col :span="6">
           <el-card shadow="hover" class="summary-card theme-aware-card">
             <div class="summary-content">
@@ -355,6 +374,25 @@ onMounted(() => {
 
 .summary-info {
   flex: 1;
+}
+
+/* placeholders match the real pieces they stand in for: a 64px icon disc, a
+   28px number line and its caption - so the card does not change shape when
+   the data arrives */
+.skeleton-icon {
+  width: 64px;
+  height: 64px;
+}
+
+.skeleton-value {
+  width: 55%;
+  height: 28px;
+  margin-bottom: 8px;
+}
+
+.skeleton-label {
+  width: 70%;
+  height: 14px;
 }
 
 .summary-value {
