@@ -672,13 +672,13 @@ h2 {
 }
 
 /* PR link styling */
+/* The hover underline is Element Plus's own: `el-link` draws it as an absolutely
+   positioned ::after border along the bottom of the box. Adding text-decoration
+   here painted a second line at the text baseline, which read as a doubled
+   underscore on hover. Colour and underline both come from the component. */
 .pr-link {
   font-weight: 500;
-  transition: all 0.2s ease;
-}
-
-.pr-link:hover {
-  text-decoration: underline;
+  transition: color 0.2s ease;
 }
 
 /* Empty data state */
