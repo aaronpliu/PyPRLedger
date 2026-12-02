@@ -1,33 +1,46 @@
 ---
 name: release-manager
-description: Streamlined release workflow with user confirmation for all git operations. Uses helper scripts in scripts/release/ for automation.
-version: 2.0.0
+description: End-to-end release workflow: bump versions, update the changelog, sync dependencies, run both test suites, then commit, tag and push without asking for confirmation between steps. Uses helper scripts in scripts/release/ for automation.
+version: 3.0.0
 ---
 
 ### 🎯 Objective
-Guide users through release preparation with explicit confirmation at each git operation. No automatic commits or pushes.
+
+Publish a release in one pass: set the versions, document the change, synchronise
+dependencies, prove the build with both suites, then commit, tag and push.
 
 **Principles:**
-1. ❌ No auto `git commit` / `git push`
-2. ✅ User confirms versions, docs, commit, tag
-3. 🔄 Scripts automate non-git tasks
-4. 📤 Manual push only
+
+1. ✅ Everything after the version decision runs unattended — no "execute commit?",
+   "create tag?", "push?" prompts
+2. 🧪 Both suites pass **before** anything is committed; a red suite stops the release
+3. 🛑 Stop and report instead of pushing when something is wrong: failing tests,
+   unexpected modified files, a rejected commit-msg hook, a rejected push, a tag
+   that already exists
+4. 🚫 Safety rails never move: no `--no-verify`, no `--force`, no history rewrite,
+   no branch deletion, no remote or git-config changes
+5. 🗣️ The only human input is the version — an explicit version in the user's
+   request *is* that decision, so do not ask again
 
 ---
 
 ### 📊 Workflow
 
 ```
-1. Verify Versions   → Run: scripts/release/get_versions.py
-2. Choose Versions   → User input + auto-calc frontend
-3. Set Versions      → Run: bump_version.py + set_frontend_version.py
-4. Analyze Changes   → Run: scripts/release/analyze_changes.py
-5. Update Docs       → Run: scripts/release/update_changelog.py
-6. Sync Dependencies → Run: scripts/release/sync_dependencies.sh
-7. Prepare Commit    → Show details, ask: "Execute git add + git commit?"
-8. Create Tag        → Show details, ask: "Create git tag?"
-9. Manual Push       → Provide instructions
+1. Verify Versions   → scripts/release/get_versions.py
+2. Choose Versions   → explicit from the request, else ask once; auto-calc frontend
+3. Set Versions      → scripts/bump_version.py + scripts/release/set_frontend_version.py
+4. Analyze Changes   → scripts/release/analyze_changes.py
+5. Update Docs       → scripts/release/update_changelog.py, then tighten the section
+6. Sync Dependencies → scripts/release/sync_dependencies.sh
+7. Run Both Suites   → uv run pytest -q  +  cd frontend && npx vitest run
+8. Verify The Diff   → only the release files may be modified
+9. Commit            → scripts/release/prepare_commit.py … --execute
+10. Tag              → scripts/release/create_tag.py … --execute
+11. Push             → git push origin <branch> && git push origin v{version}
 ```
+
+Steps 3–11 are automatic. Nothing waits on the user once the version is known.
 
 ---
 
@@ -35,24 +48,27 @@ Guide users through release preparation with explicit confirmation at each git o
 
 #### Step 1: Verify Current Versions
 
-**Action**: Run version check script
 ```bash
 python scripts/release/get_versions.py
 ```
 
-**Expected**:
-```
-Backend: X.Y.Z
-Frontend: A.B.C
+`get_versions.py` shells out to `python`; on a machine where only `python3` exists,
+put the project venv first:
+
+```bash
+PATH="$PWD/.venv/bin:$PATH" python scripts/release/get_versions.py
 ```
 
-**Record**: `backend_version`, `frontend_version`
+**Record**: `backend_version`, `frontend_version`.
 
 ---
 
 #### Step 2: Determine New Versions
 
-**Prompt**:
+If the request names the versions, take them as decided and move on.
+
+Only when it does not, ask once:
+
 ```
 Current:
   Backend:  {backend_version}
@@ -64,204 +80,206 @@ Options:
 1. Auto-calc frontend (recommended)
 2. Specify both versions
 3. Backend only
-
-Choice (1-3) or exact backend version:
 ```
 
-**On choice**:
+- **Option 1 / a backend version** → `frontend_new = major.(minor+1).patch`
+- **Option 2** → ask for the frontend version
+- **Option 3** → keep the frontend version
 
-- **Option 1/backend version** → Calculate: `frontend_new = backend_major.(backend_minor+1).backend_patch`
-- **Option 2** → Ask: "Enter frontend version:"
-- **Option 3** → `frontend_new = frontend_version` (unchanged)
+Set both:
 
-**Display plan**:
-```
-Version Plan:
-  Backend:  {backend_version} → {backend_new_version}
-  Frontend: {frontend_version} → {frontend_new_version}
+```bash
+PATH="$PWD/.venv/bin:$PATH" python scripts/bump_version.py set {backend_new_version}
+PATH="$PWD/.venv/bin:$PATH" python scripts/release/set_frontend_version.py {frontend_new_version}
 ```
 
-**Ask**: "Confirm? (yes/no)"
-
-**On confirm**:
-- Run: `python scripts/bump_version.py set {backend_new_version}`
-- Run: `python scripts/release/set_frontend_version.py {frontend_new_version}` (if changed)
-
-**Validation**:
-- ✅ `pyproject.toml` updated
-- ✅ `frontend/package.json` updated (if changed)
+**Validation**: `pyproject.toml` and `frontend/package.json` carry the new versions.
 
 ---
 
 #### Step 3: Analyze Changes
 
-**Action**: Run analysis script
 ```bash
-python scripts/release/analyze_changes.py v{old_backend}..HEAD
+PATH="$PWD/.venv/bin:$PATH" python scripts/release/analyze_changes.py {previous_release_ref}..HEAD
 ```
 
-**Output**: Categorized summary (Features, Bug Fixes, Improvements, Docs)
+Use the previous **release commit or tag** as the lower bound. A version that was
+bumped but never tagged still has a release commit (`chore: release v…`); starting
+at the last tag instead would repeat commits that are already documented.
 
-**Display**: Full summary to user
-
-**Ask**: "Ready to update docs? (yes/no)"
+**Display** the categorized summary.
 
 ---
 
 #### Step 4: Update Documentation
 
-**Action**: Run documentation update script
 ```bash
-python scripts/release/update_changelog.py {backend_new_version} {frontend_new_version}
+PATH="$PWD/.venv/bin:$PATH" python scripts/release/update_changelog.py {backend_new_version} {frontend_new_version}
 ```
 
-**What it does**:
-- Prepends new section to `CHANGELOG.md`
-- Includes both backend and frontend versions
-- Uses today's date
+The script prepends a section built from commit subjects. Then tighten it:
 
-**Optional**: Manually edit `CHANGELOG.md` to fill in actual change details
+- Remove the previous release commit from the generated `Dependencies` list
+  (a bullet such as `- Release v1.43.3` is not a change).
+- Replace terse bullets with the prose the existing sections use: what changed,
+  and why it matters to a reader.
+- Keep `[Unreleased]` at the top; the new section goes directly below it.
 
-**Display**: Show updated CHANGELOG.md head
-
-**Ask**: "Docs ready. Proceed to dependency sync? (yes/no)"
+**Validation**: the section lists both versions, today's date, and no duplicate
+entries copied from the previous release.
 
 ---
 
-#### Step 5: Synchronize Dependencies (Automatic)
+#### Step 5: Synchronize Dependencies
 
-**Action**: Run sync script
 ```bash
 bash scripts/release/sync_dependencies.sh
 ```
 
-**Does**:
-1. `uv sync --all-extras` (backend)
-2. `cd frontend && npm install` (frontend)
-
-**Validation**:
-- ✅ No errors
-- ✅ `uv.lock` updated
-- ✅ `package-lock.json` updated
+Runs `uv sync --all-extras` and `npm install`. Both lock files must end up in the
+release diff.
 
 ---
 
-#### Step 6: Prepare Commit (User Action)
+#### Step 6: Run Both Suites (Gate)
 
-**⚠️ NO auto-commit. User must execute git commands.**
-
-**Action 6.1**: Show prepared commit details
-
-Run preview script:
 ```bash
-python scripts/release/prepare_commit.py {backend_new_version} {frontend_new_version}
+uv run pytest -q
+cd frontend && npx vitest run
 ```
 
-**Displays**:
-- Git status
-- Files changed
-- Commit message
-
-**Action 6.2**: Ask user
-
-```
-All changes ready.
-
-Execute commit now? (yes/no)
-  yes → Run: git add . && git commit -m "build: Release v{backend_new_version}" -m "<body>"
-  no  → Stop, wait for user
-```
-
-**Commit message must stay Conventional Commits** (`build: Release vX.Y.Z`): the repository's
-`commit-msg` hook rejects a bare `Release vX.Y.Z`.
-
-**On yes**:
-- Execute `git add .`
-- Execute `git commit -m "..."`
-- Or run: `python scripts/release/prepare_commit.py {backend_new_version} {frontend_new_version} --execute`
-
-**Show result**: `git log -1 --oneline`
+Both must be green. A failure stops the release **before** the commit: report the
+failing tests and leave the version bump and changelog in place for the follow-up
+fix. Long runs may outlive a single command window — collect the exit status
+before moving on.
 
 ---
 
-#### Step 7: Create Git Tag (User Confirmation)
+#### Step 7: Verify The Diff
 
-**Action 7.1**: Show tag details
-
-```
-Tag: v{backend_new_version}
-Message: Release version {backend_new_version}
-Commit: <current HEAD>
-```
-
-**Action 7.2**: Ask
-
-```
-Create annotated tag? (yes/no)
-
-Command: git tag -a v{backend_new_version} -m "Release version {backend_new_version}"
-
-Or run: python scripts/release/create_tag.py {backend_new_version} --execute
-```
-
-**On yes**:
-- Run: `python scripts/release/create_tag.py {backend_new_version} --execute`
-- Or manually: `git tag -a v{backend_new_version} -m "Release version {backend_new_version}"`
-
-**On no**: Stop, wait for user
-
----
-
-### 🏁 Final: Manual Push
-
-**Provide instructions**:
 ```bash
-# Push commit
-git push origin <branch>
+git status --short
+```
 
-# Push tag
+Expected release files only:
+
+```
+CHANGELOG.md
+pyproject.toml
+uv.lock
+frontend/package.json
+frontend/package-lock.json
+```
+
+Anything else — an unrelated edit, a stray scratch file — means `git add .` would
+publish work nobody reviewed. Stop and report instead of committing.
+
+---
+
+#### Step 8: Commit (Automatic)
+
+```bash
+PATH="$PWD/.venv/bin:$PATH" python scripts/release/prepare_commit.py {backend_new_version} {frontend_new_version} --execute
+```
+
+`--execute` stages (`git add .`) and commits with:
+
+```
+build: Release v{backend_new_version}
+
+- Bump backend version to …
+- Bump frontend version to …
+- Update CHANGELOG.md
+- Synchronize dependencies
+```
+
+The subject must stay Conventional Commits — the repository's `commit-msg` hook
+rejects a bare `Release vX.Y.Z`. If the hook refuses the message, fix the message;
+**never** re-run with `--no-verify`.
+
+**Show result**: `git log -1 --oneline`.
+
+---
+
+#### Step 9: Create Git Tag (Automatic)
+
+```bash
+PATH="$PWD/.venv/bin:$PATH" python scripts/release/create_tag.py {backend_new_version} --execute
+```
+
+Creates the annotated tag `v{backend_new_version}` with message
+`Release version {backend_new_version}` on the release commit.
+
+If the tag already exists, stop: a release is never retagged in place.
+
+---
+
+#### Step 10: Push (Automatic)
+
+```bash
+git push origin "$(git branch --show-current)"
 git push origin v{backend_new_version}
+```
+
+- Push the branch that is checked out; never push a different one on the user's behalf.
+- No `--force`, no `--force-with-lease` fallback: a rejected push is reported, not forced.
+- If the push fails, the commit and tag stay local — report the rejection and the
+  exact refs that still need pushing.
+
+---
+
+#### Step 11: Report
+
+Summarise:
+
+```
+Release  backend {backend_new_version} / frontend {frontend_new_version}
+Commit   {hash} {subject}
+Tag      v{backend_new_version}
+Pushed   origin/{branch}, v{backend_new_version}
+Suites   pytest ✓   vitest ✓
 ```
 
 ---
 
 ### ⚠️ Safety Constraints
 
-**NEVER auto-execute**:
-- ❌ `git commit` (without confirmation)
-- ❌ `git push` / `git push --tags`
-- ❌ `git push --force`
-- ❌ Branch deletion
-- ❌ Remote modifications
+**Run without asking** (this is the normal flow):
 
-**ALWAYS ask before**:
-- ✅ `git add .`
-- ✅ `git commit`
-- ✅ `git tag`
-- ✅ Any destructive operation
+- ✅ `git add` + `git commit` for the release files
+- ✅ `git tag -a v{version}`
+- ✅ `git push origin <current-branch>` and `git push origin v{version}`
+
+**Never do**:
+
+- ❌ `git commit --no-verify` / any hook bypass
+- ❌ `git push --force`, `--force-with-lease`, or pushing over a rejection
+- ❌ `git reset --hard`, `git rebase`, `git commit --amend` of unpushed work
+- ❌ Deleting branches or tags, or rewriting published history
+- ❌ Changing remote URLs, git config, or the checked-out branch
+- ❌ Committing while a suite is red, while unrelated files are modified, or
+  while the changelog section still holds another release's bullets
+
+**Stop and report** rather than proceed on: red tests, unexpected diff, hook
+rejection, existing tag, rejected push.
 
 ---
 
-### 📋 User Checklist
-
-**Before starting**:
-- [ ] Working directory clean (or stashed)
-- [ ] Tests passing: `pytest -v`
-- [ ] No broken builds
-
-**After versions set**:
-- [ ] Backend version in `pyproject.toml` ✓
-- [ ] Frontend version in `frontend/package.json` ✓
+### 📋 Checklist (what the flow guarantees)
 
 **Before commit**:
-- [ ] `CHANGELOG.md` content accurate
-- [ ] All intended files modified
-- [ ] No unintended changes
 
-**After release**:
-- [ ] Commit created
-- [ ] Tag created
-- [ ] Pushed to remote
+- [ ] Backend and frontend versions bumped in `pyproject.toml` / `frontend/package.json`
+- [ ] `CHANGELOG.md` section accurate and free of the previous release's bullets
+- [ ] Dependencies synchronised; lock files updated
+- [ ] `pytest` and `vitest` both green
+- [ ] Diff limited to the five release files
+
+**After push**:
+
+- [ ] Release commit created
+- [ ] Annotated tag created
+- [ ] Branch and tag pushed to origin
 
 ---
 
@@ -277,70 +295,81 @@ All scripts in `scripts/release/`:
 | `analyze_changes.py` | Generate changelog summary from git log |
 | `update_changelog.py` | Prepend new release section to CHANGELOG.md |
 | `sync_dependencies.sh` | Run `uv sync` + `npm install` |
-| `prepare_commit.py` | Preview commit details |
-| `create_tag.py` | Create annotated git tag |
+| `prepare_commit.py` | Preview (default) or stage+commit (`--execute`) |
+| `create_tag.py` | Create annotated git tag (`--execute` skips the prompt) |
+
+`scripts/bump_version.py` lives one level up and backs `set`.
 
 ---
 
 ### 🎯 Version Convention
 
 ```
-Backend:  X.Y.Z    (e.g., 1.8.0)
-Frontend: X.(Y+1).Z (e.g., 1.9.0)
+Backend:  X.Y.Z    (e.g., 1.44.0)
+Frontend: X.(Y+1).Z (e.g., 1.40.0)
 ```
 
-Frontend releases more frequently; minor version always one ahead.
+Frontend releases more frequently; its minor version is always one ahead.
 
 ---
 
 ### 🔍 Troubleshooting
 
-**User declines step** → Respect decision, wait for instruction
+**`python: command not found`** → prefix with `PATH="$PWD/.venv/bin:$PATH"`; only
+`get_versions.py` shells out, but use it consistently.
 
-**Script error** → Show error, suggest manual alternative
+**Suite fails** → stop before commit; report the failing tests. The bump and
+changelog stay in the tree for the follow-up fix.
 
-**Git conflicts** → Warn user, suggest `git status`/`git diff` review
+**Unexpected files in `git status`** → stop; `git add .` would publish them.
 
-**Frontend bump fails** → Edit `frontend/package.json` manually, then `npm install`
+**Hook rejects the message** → keep the Conventional Commits prefix; do not bypass.
+
+**Tag exists** → stop; never retag. Confirm with the user whether the version was
+already released.
+
+**Push rejected (non-fast-forward)** → report the rejection and the local refs.
+Do not force; the user decides how to reconcile.
+
+**Frontend bump fails** → edit `frontend/package.json` manually, then `npm install`.
 
 ---
 
 ### 📚 Example Session
 
 ```bash
-# 1. Check versions
-$ python scripts/release/get_versions.py
-Backend: 1.7.1
-Frontend: 1.2.1
+# 1. Versions
+$ PATH="$PWD/.venv/bin:$PATH" python scripts/release/get_versions.py
+Backend: 1.43.3
+Frontend: 1.39.3
 
-# 2. Choose: backend 1.8.0 → frontend auto-calc = 1.9.0
-# Confirm: yes
+# 2. Request said "backend 1.44.0, frontend 1.40.0" → no prompt
+$ python scripts/bump_version.py set 1.44.0
+$ python scripts/release/set_frontend_version.py 1.40.0
 
-# 3. Analyze changes
-$ python scripts/release/analyze_changes.py v1.7.1..HEAD
-## Summary of Changes...
-# Confirm: yes
+# 3–4. Changes and changelog
+$ python scripts/release/analyze_changes.py c100d69..HEAD
+$ python scripts/release/update_changelog.py 1.44.0 1.40.0
+# tighten the generated section: prose, no previous-release bullet
 
-# 4. Update docs
-$ python scripts/release/update_changelog.py 1.8.0 1.9.0
-✓ Updated CHANGELOG.md
-# Edit CHANGELOG.md to fill details
-# Confirm: yes
-
-# 5. Sync deps
+# 5. Dependencies
 $ bash scripts/release/sync_dependencies.sh
-✓ Dependencies synchronized
 
-# 6. Prepare & commit
-$ python scripts/release/prepare_commit.py 1.8.0 1.9.0
-# Review output
-# Execute: git add . && git commit -m "Release v1.8.0..."
+# 6. Gate
+$ uv run pytest -q
+$ cd frontend && npx vitest run
 
-# 7. Tag
-$ python scripts/release/create_tag.py 1.8.0
-✓ Tag v1.8.0 created
+# 7. Diff check
+$ git status --short
+ M CHANGELOG.md
+ M frontend/package-lock.json
+ M frontend/package.json
+ M pyproject.toml
+ M uv.lock
 
-# 8. Push (manual)
-$ git push origin feature/xyz
-$ git push origin v1.8.0
+# 8–10. Commit, tag, push — no confirmation
+$ python scripts/release/prepare_commit.py 1.44.0 1.40.0 --execute
+$ python scripts/release/create_tag.py 1.44.0 --execute
+$ git push origin "$(git branch --show-current)"
+$ git push origin v1.44.0
 ```
