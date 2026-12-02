@@ -39,6 +39,8 @@
   },
   "common": {
     "login": "Login",
+    "language": "Language",
+    "language_changed": "Language changed to {language}",
     "register": "Register",
     "logout": "Logout",
     "profile": "Profile",

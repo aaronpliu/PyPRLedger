@@ -134,7 +134,6 @@ const brandPoints = computed(() => [
 .aurora-blob {
   position: absolute;
   border-radius: 50%;
-  will-change: transform;
 }
 
 .aurora-blob-sky {
@@ -164,12 +163,15 @@ const brandPoints = computed(() => [
   animation: aurora-drift 24s ease-in-out infinite alternate;
 }
 
+/* Translation only: scaling a layer that carries a 110px blur makes the
+   browser re-rasterise it every frame, which is where the drift used to cost
+   the most on weaker GPUs */
 @keyframes aurora-drift {
   from {
-    transform: translate(0, 0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
   to {
-    transform: translate(40px, -30px) scale(1.12);
+    transform: translate3d(48px, -32px, 0);
   }
 }
 
@@ -336,7 +338,7 @@ const brandPoints = computed(() => [
 .brand-point {
   display: flex;
   align-items: flex-start;
-  gap: 14px;
+  gap: 16px;
 }
 
 .brand-point-icon {
@@ -356,7 +358,7 @@ const brandPoints = computed(() => [
 .brand-point-text {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 }
 
 .brand-point-text b {

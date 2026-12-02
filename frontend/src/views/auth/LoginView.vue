@@ -219,8 +219,8 @@ const handleLogin = async () => {
 .card-header {
   display: flex;
   align-items: center;
-  gap: 14px;
-  margin-bottom: 26px;
+  gap: 16px;
+  margin-bottom: 24px;
 }
 
 /* The mark in its tile, the words beside it: one line, vertically centred */
@@ -268,7 +268,7 @@ const handleLogin = async () => {
 }
 
 .auth-form :deep(.el-form-item) {
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 /* the label sits above its field, so the form item stacks instead of using
@@ -280,7 +280,7 @@ const handleLogin = async () => {
 
 .field-label {
   display: block;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
   font-size: 0.8rem;
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -292,7 +292,7 @@ const handleLogin = async () => {
 
 .auth-form :deep(.el-input__wrapper) {
   border-radius: 10px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   background: transparent;
   border: 1.5px solid var(--el-border-color);
   box-shadow: none;
@@ -357,7 +357,7 @@ const handleLogin = async () => {
 }
 
 .inline-error {
-  margin: 0 0 14px;
+  margin: 0 0 16px;
   border-radius: 8px;
   animation: slideDown 0.3s ease;
 }

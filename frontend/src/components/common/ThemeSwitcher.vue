@@ -1,21 +1,21 @@
 <template>
   <el-popover placement="bottom-end" :width="264" trigger="click">
     <template #reference>
-      <el-button :icon="currentThemeIcon" circle size="small" title="Appearance" />
+      <el-button :icon="currentThemeIcon" circle size="small" :title="t('profile.appearance.theme')" />
     </template>
 
     <div class="theme-panel">
       <div class="theme-panel__section">
-        <span class="theme-panel__label">Appearance</span>
+        <span class="theme-panel__label">{{ t('profile.appearance.theme') }}</span>
         <el-radio-group v-model="themeMode" size="small">
-          <el-radio-button value="light">Light</el-radio-button>
-          <el-radio-button value="dark">Dark</el-radio-button>
-          <el-radio-button value="auto">Auto</el-radio-button>
+          <el-radio-button value="light">{{ t('profile.appearance.light') }}</el-radio-button>
+          <el-radio-button value="dark">{{ t('profile.appearance.dark') }}</el-radio-button>
+          <el-radio-button value="auto">{{ t('profile.appearance.auto') }}</el-radio-button>
         </el-radio-group>
       </div>
 
       <div class="theme-panel__section">
-        <span class="theme-panel__label">Accent color</span>
+        <span class="theme-panel__label">{{ t('profile.appearance.accent') }}</span>
         <div class="theme-swatches">
           <button
             v-for="preset in THEME_COLOR_PRESETS"
@@ -44,7 +44,7 @@
           class="theme-panel__reset"
           @click="resetPrimaryColor"
         >
-          Reset to default
+          {{ t('profile.appearance.reset_to_default') }}
         </el-button>
       </div>
     </div>
@@ -53,9 +53,12 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Sunny, Moon, Monitor } from '@element-plus/icons-vue'
 import { useTheme } from '@/composables/useTheme'
 import { THEME_COLOR_PRESETS } from '@/utils/themeColor'
+
+const { t } = useI18n()
 
 const {
   currentTheme,
@@ -103,7 +106,8 @@ const onCustomColor = (value: string | null) => {
 
 .theme-panel__label {
   font-size: 12px;
-  color: var(--el-text-color-secondary);
+  /* regular: the secondary grey only measures 3.08:1 on the panel surface */
+  color: var(--el-text-color-regular);
 }
 
 .theme-panel__reset {
