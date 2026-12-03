@@ -15,25 +15,42 @@ def run_git(cmd):
     return result.stdout.strip()
 
 
+def version_key(version):
+    """Reduce a version string to its numeric release segments.
+
+    Pre-release and build suffixes are dropped (1.45.0-rc1 and 1.45.0+build.3 both
+    become (1, 45, 0)) and the result is padded to three segments, so tags written
+    as v1.44 still compare as 1.44.0. Returns None when no segment is numeric.
+    """
+    core = version.strip().lstrip("v").split("+", 1)[0].split("-", 1)[0]
+    parts = []
+    for chunk in core.split("."):
+        if not chunk.isdigit():
+            break
+        parts.append(int(chunk))
+
+    if not parts:
+        return None
+    while len(parts) < 3:
+        parts.append(0)
+    return tuple(parts[:3])
+
+
 def get_previous_version_tag(backend_version):
     """Find the most recent tag before the current version."""
-    try:
-        # Get all tags sorted by version, find the one before current
-        tags = run_git(["tag", "--list", "v*", "--sort=-v:refname"]).split("\n")
-        current_ver_parts = [int(x) for x in backend_version.split(".")]
+    current_key = version_key(backend_version)
+    if current_key is None:
+        return None
 
-        for tag in tags:
-            if tag.startswith("v"):
-                tag_ver = tag[1:]
-                try:
-                    tag_parts = [int(x) for x in tag_ver.split(".")]
-                    # Compare versions
-                    if tag_parts < current_ver_parts:
-                        return tag
-                except ValueError:
-                    continue
+    try:
+        tags = run_git(["tag", "--list", "v*", "--sort=-v:refname"]).splitlines()
     except Exception:
-        pass
+        return None
+
+    for tag in tags:
+        tag_key = version_key(tag)
+        if tag_key is not None and tag_key < current_key:
+            return tag
     return None
 
 

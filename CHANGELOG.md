@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [frontend 1.41.0] - 2026-12-03
+### Fixed
+- Release changelog script: the previous tag is found reliably again. A version carrying a pre-release or build suffix (`1.45.0-rc1`, `1.45.0+build.3`) used to abort the lookup and fall back to the last 20 commits, and a tag written with fewer segments (`v1.44`) could be picked as older than it is. Both sides are now reduced to their numeric release segments before comparing, so a generated section covers exactly the commits since the last release
+
+## [v1.44.0-frontend] - 2026-12-03
 
 **Backend Version**: 1.44.0 (unchanged)
 **Frontend Version**: 1.41.0
