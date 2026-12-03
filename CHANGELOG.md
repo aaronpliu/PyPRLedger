@@ -7,6 +7,62 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Release changelog script: the previous tag is found reliably again. A version carrying a pre-release or build suffix (`1.45.0-rc1`, `1.45.0+build.3`) used to abort the lookup and fall back to the last 20 commits, and a tag written with fewer segments (`v1.44`) could be picked as older than it is. Both sides are now reduced to their numeric release segments before comparing, so a generated section covers exactly the commits since the last release
+
+## [v1.44.0-frontend] - 2026-12-03
+
+**Backend Version**: 1.44.0 (unchanged)
+**Frontend Version**: 1.41.0
+
+### Changed
+
+- Notification board: the cross-column pager is gone. The board loads a growing window (100 messages, then "Load more"), so a priority column can no longer look empty while its unread cards sit on another page; the acknowledged fold now sticks to the bottom of its column instead of scrolling out of reach, and the chips that repeated the column counts were removed so there is one place to read "how many". The silent 30-second poll went with them - the board refreshes on action or on the refresh button rather than letting numbers change under the reader
+- Notification cards are operable from the keyboard: the related-item action is a real link, the fold announces whether it is open, and the icon-only buttons carry accessible names. Metadata moved from 11px secondary text (about 2.8:1) to 12px regular (about 5.4:1), and read cards recede through their surface instead of through opacity
+- Notification board colour: four accent hues reduced to two that mean something (red "act now", amber "act soon") and the per-card colour bar removed, since a column already declares its priority; the board's depth now comes from tokens, so the hover reads in dark mode too
+- Sign-in: visible field labels with proper `name`/`autocomplete` attributes, Enter submits, and the fields disable while the request runs; the split layout, its copy and the theme/language switchers were brought onto one spacing and dark-mode footing
+- Admin console: navigation and the remaining admin screens moved into i18n, so the console no longer mixes hardcoded English with translated labels
+
+### Fixed
+
+- Light-theme secondary text measured 3.08:1 on white - below AA for the commit ids, timestamps and hints it carries. The token now reads 5.2:1 while staying quieter than body text
+- Hardcoded colours in the commit table, avatar upload, review detail, releases view and filter builder replaced with Element Plus tokens, so dark mode no longer shows light-only surfaces
+- Score analytics and the app shell: spacing that repeated as inline styles now comes from a small 4px-grid utility set, so it can be adjusted in one place instead of per screen
+
+---
+
+## [1.44.0] - 2026-12-02
+
+**Backend Version**: 1.44.0
+**Frontend Version**: 1.40.0
+
+### Added
+- Task Assignment now shows the issue severity the AI review reported for each row: one circular badge per level (C/H/M/L) carrying how many issues wear it, laid out two per line so the column stays narrow. Hovering a badge spells the level out and lists the first three issues with their file and description, summarising the rest. The badges live in a shared `IssueSeverityChips` component that the review list renders too, so the two pages cannot drift apart
+- The notification board separates what still needs attention from what has been handled: every priority column lists its unread cards first and folds acknowledged ones beneath a "Read (N)" divider that opens on a click and closes on the next. Marking a card read - by its own action or by opening it - moves it into that fold straight away instead of leaving it dimmed in the queue, and filtering the page to read notifications opens the folds so the filter does not land on an apparently empty board
+
+### Fixed
+- Review scores: the PR ID link no longer draws two underlines on hover; Element Plus paints its own underline under a link that already carried one
+- Review scores: a long branch pair is no longer printed twice. The cell shows one line, each side shrinking and ellipsizing inside the column, and the full name stays in the tooltip
+- Backend: `cryptography` and `psutil` are declared dependencies now, so a fresh environment installs what the application imports instead of failing at runtime
+
+---
+
+## [1.43.3] - 2026-11-30
+
+**Backend Version**: 1.43.3
+**Frontend Version**: 1.39.3
+
+### Fixed
+- Combined release notes now carry contributors: the aggregate answer includes a `contributors` field built the same way the single-repository credits are (application commits and every compared package's commits alike, one entry per person), and the combined pass fills the credits panel instead of leaving it empty
+- Combined release notes no longer fail their AI pass every time: the comparison returns pydantic commit models while the summarizer expected plain dicts, so the pass crashed on the first commit and degraded; commits are now flattened once and shared by the summarizer, the renderer and the credits
+- Combined package panel no longer freezes: changing the tag or the previous tag left the sections of an old generate pass on screen (hiding the typed-versions preview) and would save a stale package snapshot under the new tag; any tag/version change now clears the combined results and refreshes the preview
+- System Settings dialogs (banner, festival, Confluence target) were clipped inside their card and flickered on scroll; all three now render with `append-to-body`
+
+### Changed
+- Login page: calmer aurora (opacity 0.25, blur 110px), a three-layer star-dust field (twinkle + slow sink, static under `prefers-reduced-motion`) and a refreshed language-switcher mark with layered glyphs
+
+---
+
 ## [1.43.2] - 2026-11-23
 
 **Backend Version**: 1.43.2

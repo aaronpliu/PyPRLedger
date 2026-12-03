@@ -3,7 +3,7 @@
     <el-card>
       <template #header>
         <div class="card-header">
-          <h2>{{ t('admin.user_management') }}</h2>
+          <h1>{{ t('admin.user_management') }}</h1>
           <el-button type="primary" @click="showCreateDialog = true">
             <el-icon><Plus /></el-icon>
             Add User
@@ -13,10 +13,10 @@
 
       <!-- Search and Filters -->
       <el-form :inline="true" class="filter-form">
-        <el-form-item label="Search">
+        <el-form-item :label="t('common.search')">
           <el-input
             v-model="searchQuery"
-            placeholder="Search by username or email"
+            :placeholder="t('admin.systemUserPage.search_placeholder')"
             clearable
             style="width: 300px"
             @clear="handleSearchClear"
@@ -30,18 +30,18 @@
           </el-input>
         </el-form-item>
         
-        <el-form-item label="Status">
-          <el-select v-model="statusFilter" placeholder="All Status" clearable style="width: 150px" @change="loadUsers">
-            <el-option label="Active" :value="true" />
-            <el-option label="Inactive" :value="false" />
+        <el-form-item :label="t('admin.systemUserPage.status')">
+          <el-select v-model="statusFilter" :placeholder="t('admin.systemUserPage.all_status')" clearable style="width: 150px" @change="loadUsers">
+            <el-option :label="t('admin.systemUserPage.active')" :value="true" />
+            <el-option :label="t('admin.systemUserPage.inactive')" :value="false" />
           </el-select>
         </el-form-item>
       </el-form>
 
       <!-- Users Table -->
-      <el-table :data="users" v-loading="loading" stripe style="width: 100%">
+      <el-table :data="users" v-loading="loading" stripe>
         <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column label="Avatar" width="80">
+        <el-table-column :label="t('admin.systemUserPage.avatar')" width="80">
           <template #default="{ row }">
             <UserAvatar 
               :username="row.username" 
@@ -50,9 +50,9 @@
             />
           </template>
         </el-table-column>
-        <el-table-column prop="username" label="Username" width="150" />
-        <el-table-column prop="email" label="Email" min-width="200" />
-        <el-table-column label="Roles" min-width="180">
+        <el-table-column prop="username" :label="t('admin.systemUserPage.username')" width="150" />
+        <el-table-column prop="email" :label="t('admin.systemUserPage.email')" min-width="200" />
+        <el-table-column :label="t('admin.systemUserPage.roles')" min-width="180">
           <template #default="{ row }">
             <div style="display: flex; align-items: center; gap: 4px; flex-wrap: wrap;">
               <el-tag 
@@ -63,7 +63,7 @@
               >
                 {{ role }}
               </el-tag>
-              <span v-else class="text-muted">No Role</span>
+              <span v-else class="text-muted">{{ t('admin.systemUserPage.no_role') }}</span>
               <el-tag 
                 v-if="row.roles && row.roles.length > 2"
                 size="small"
@@ -86,25 +86,25 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="is_active" label="Status" width="120">
+        <el-table-column prop="is_active" :label="t('admin.systemUserPage.status')" width="120">
           <template #default="{ row }">
             <el-tag :type="row.is_active ? 'success' : 'danger'">
-              {{ row.is_active ? 'Active' : 'Inactive' }}
+              {{ row.is_active ? t('admin.systemUserPage.active') : t('admin.systemUserPage.inactive') }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="last_login_at" label="Last Login" width="180">
+        <el-table-column prop="last_login_at" :label="t('admin.systemUserPage.last_login')" width="180">
           <template #default="{ row }">
-            {{ row.last_login_at ? formatDate(row.last_login_at) : 'Never' }}
+            {{ row.last_login_at ? formatDate(row.last_login_at) : t('admin.systemUserPage.never') }}
           </template>
         </el-table-column>
-        <el-table-column prop="created_at" label="Created" width="180">
+        <el-table-column prop="created_at" :label="t('common.created')" width="180">
           <template #default="{ row }">
             {{ formatDate(row.created_at) }}
           </template>
         </el-table-column>
 
-        <el-table-column label="Actions" width="160" fixed="right">
+        <el-table-column :label="t('common.actions')" width="160" fixed="right">
           <template #default="{ row }">
             <div class="action-btns">
               <el-button size="small" type="primary" @click="viewRoles(row)">
@@ -112,18 +112,18 @@
                 Roles
               </el-button>
               <el-dropdown trigger="click" @command="(command: string) => handleAction(command, row)">
-                <el-button size="small" :icon="MoreFilled" title="More" />
+                <el-button size="small" :icon="MoreFilled" :title="t('common.more')" :aria-label="t('admin.more_actions', 'More actions')" />
                 <template #dropdown>
                   <el-dropdown-menu>
-                    <el-dropdown-item :command="'projects'">Projects</el-dropdown-item>
+                    <el-dropdown-item :command="'projects'">{{ t('admin.systemUserPage.projects') }}</el-dropdown-item>
                     <el-dropdown-item :command="'toggle'">
-                      {{ row.is_active ? 'Deactivate' : 'Activate' }}
+                      {{ row.is_active ? t('admin.systemUserPage.deactivate') : t('admin.systemUserPage.activate') }}
                     </el-dropdown-item>
                     <el-dropdown-item :command="'reset'" divided>
-                      Reset Password
+                      {{ t('admin.systemUserPage.reset_password') }}
                     </el-dropdown-item>
                     <el-dropdown-item :command="'delete'" divided style="color: #f56c6c;">
-                      <el-icon><Delete /></el-icon> Delete
+                      <el-icon><Delete /></el-icon> {{ t('common.delete') }}
                     </el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
@@ -148,28 +148,28 @@
     </el-card>
 
     <!-- Create User Dialog -->
-    <el-dialog v-model="showCreateDialog" title="Add New User" width="600px">
+    <el-dialog v-model="showCreateDialog" :title="t('admin.systemUserPage.add_title')" width="600px">
       <el-form :model="createForm" :rules="createRules" ref="createFormRef" label-width="140px" class="user-form">
-        <el-form-item label="Username" prop="username">
-          <el-input v-model="createForm.username" placeholder="Enter username" />
+        <el-form-item :label="t('admin.systemUserPage.username')" prop="username">
+          <el-input v-model="createForm.username" :placeholder="t('admin.systemUserPage.enter_username')" />
         </el-form-item>
         
-        <el-form-item label="Email" prop="email">
-          <el-input v-model="createForm.email" placeholder="Enter email" />
+        <el-form-item :label="t('admin.systemUserPage.email')" prop="email">
+          <el-input v-model="createForm.email" :placeholder="t('admin.systemUserPage.enter_email')" />
         </el-form-item>
         
-        <el-form-item label="Password" prop="password">
-          <el-input v-model="createForm.password" type="password" placeholder="Enter password" show-password />
+        <el-form-item :label="t('admin.systemUserPage.password')" prop="password">
+          <el-input v-model="createForm.password" type="password" :placeholder="t('admin.systemUserPage.enter_password')" show-password />
         </el-form-item>
         
-        <el-form-item label="Confirm Password" prop="confirmPassword">
-          <el-input v-model="createForm.confirmPassword" type="password" placeholder="Confirm password" show-password />
+        <el-form-item :label="t('admin.systemUserPage.confirm_password')" prop="confirmPassword">
+          <el-input v-model="createForm.confirmPassword" type="password" :placeholder="t('admin.systemUserPage.confirm_password_placeholder')" show-password />
         </el-form-item>
       </el-form>
       
       <template #footer>
         <span class="dialog-footer">
-          <el-button @click="showCreateDialog = false">Cancel</el-button>
+          <el-button @click="showCreateDialog = false">{{ t('common.cancel') }}</el-button>
           <el-button type="primary" :loading="creating" @click="handleCreate">
             Create User
           </el-button>
@@ -178,22 +178,22 @@
     </el-dialog>
 
     <!-- Role Management Dialog -->
-    <el-dialog v-model="showRoleDialog" title="Manage User Roles" width="700px">
+    <el-dialog v-model="showRoleDialog" :title="t('admin.systemUserPage.role_dialog_title')" width="700px">
       <div v-if="selectedUser">
         <h4>User: {{ selectedUser.username }}</h4>
         
         <!-- Current Roles -->
         <h5 style="margin-top: 16px;">Current Roles:</h5>
         <el-table :data="currentRoles" size="small" border>
-          <el-table-column prop="role_name" label="Role" width="150" />
-          <el-table-column label="Actions" width="100">
+          <el-table-column prop="role_name" :label="t('admin.systemUserPage.role')" width="150" />
+          <el-table-column :label="t('common.actions')" width="100">
             <template #default="{ row }">
               <el-tooltip
                 v-if="isProtectedRole(row)"
                 content="The system_admin role cannot be revoked"
                 placement="top"
               >
-                <el-button size="small" type="danger" disabled>Revoke</el-button>
+                <el-button size="small" type="danger" disabled>{{ t('admin.systemUserPage.revoke') }}</el-button>
               </el-tooltip>
               <el-button
                 v-else
@@ -210,8 +210,8 @@
         <!-- Assign New Role -->
         <h5 style="margin-top: 24px;">Assign New Role:</h5>
         <el-form :model="roleForm" label-width="120px">
-          <el-form-item label="Role">
-            <el-select v-model="roleForm.role_id" placeholder="Select role" style="width: 100%">
+          <el-form-item :label="t('admin.systemUserPage.role')">
+            <el-select v-model="roleForm.role_id" :placeholder="t('admin.systemUserPage.select_role')" style="width: 100%">
               <el-option 
                 v-for="role in availableRoles" 
                 :key="role.id"
@@ -221,9 +221,9 @@
             </el-select>
           </el-form-item>
           
-          <el-form-item label="Scope">
+          <el-form-item :label="t('admin.systemUserPage.scope')">
             <el-radio-group v-model="roleForm.resource_type">
-              <el-radio value="global">Global</el-radio>
+              <el-radio value="global">{{ t('admin.systemUserPage.global') }}</el-radio>
             </el-radio-group>
           </el-form-item>
           
@@ -238,32 +238,32 @@
     </el-dialog>
 
     <!-- Password Reset Dialog -->
-    <el-dialog v-model="showResetPasswordDialogVisible" title="Reset User Password" width="500px">
+    <el-dialog v-model="showResetPasswordDialogVisible" :title="t('admin.systemUserPage.reset_dialog_title')" width="500px">
       <div v-if="selectedUserForReset">
         <p style="margin-bottom: 16px;">
           Reset password for user: <strong>{{ selectedUserForReset.username }}</strong>
         </p>
         
         <el-form :model="resetPasswordForm" :rules="resetPasswordRules" ref="resetPasswordFormRef" label-width="140px">
-          <el-form-item label="New Password" prop="new_password">
+          <el-form-item :label="t('admin.systemUserPage.new_password')" prop="new_password">
             <el-input 
               v-model="resetPasswordForm.new_password" 
               type="password" 
-              placeholder="Enter new initial password" 
+              :placeholder="t('admin.systemUserPage.enter_new_password')" 
               show-password 
             />
           </el-form-item>
           
-          <el-form-item label="Confirm Password" prop="confirm_password">
+          <el-form-item :label="t('admin.systemUserPage.confirm_password')" prop="confirm_password">
             <el-input 
               v-model="resetPasswordForm.confirm_password" 
               type="password" 
-              placeholder="Confirm new password" 
+              :placeholder="t('admin.systemUserPage.confirm_new_password')" 
               show-password 
             />
           </el-form-item>
           
-          <el-form-item label="Force Change">
+          <el-form-item :label="t('admin.systemUserPage.force_change')">
             <el-checkbox v-model="resetPasswordForm.force_change">
               Require user to change password on next login
             </el-checkbox>
@@ -271,21 +271,21 @@
         </el-form>
         
         <el-alert
-          title="Important"
+          :title="t('admin.systemUserPage.important')"
           type="warning"
           :closable="false"
           style="margin-top: 16px;"
         >
-          <p>Please securely share this initial password with the user.</p>
-          <p v-if="resetPasswordForm.force_change">The user will be required to change it upon their next login.</p>
+          <p>{{ t('admin.systemUserPage.share_password') }}</p>
+          <p v-if="resetPasswordForm.force_change">{{ t('admin.systemUserPage.force_change_hint') }}</p>
         </el-alert>
       </div>
       
       <template #footer>
         <span class="dialog-footer">
-          <el-button @click="showResetPasswordDialogVisible = false">Cancel</el-button>
+          <el-button @click="showResetPasswordDialogVisible = false">{{ t('common.cancel') }}</el-button>
           <el-button type="primary" :loading="resettingPassword" @click="handleResetPassword">
-            Reset Password
+            {{ t('admin.systemUserPage.reset_password') }}
           </el-button>
         </span>
       </template>
@@ -370,7 +370,7 @@ const createForm = reactive({
 
 const validatePass = (rule: any, value: string, callback: any) => {
   if (value === '') {
-    callback(new Error('Please input password'))
+    callback(new Error(t('admin.systemUserPage.input_password')))
   } else {
     if (createForm.confirmPassword !== '') {
       createFormRef.value?.validateField('confirmPassword')
@@ -381,7 +381,7 @@ const validatePass = (rule: any, value: string, callback: any) => {
 
 const validatePass2 = (rule: any, value: string, callback: any) => {
   if (value === '') {
-    callback(new Error('Please input password again'))
+    callback(new Error(t('admin.systemUserPage.input_password_again')))
   } else if (value !== resetPasswordForm.new_password) {
     callback(new Error("Two inputs don't match!"))
   } else {
@@ -391,7 +391,7 @@ const validatePass2 = (rule: any, value: string, callback: any) => {
 
 const validateCreatePass2 = (rule: any, value: string, callback: any) => {
   if (value === '') {
-    callback(new Error('Please input password again'))
+    callback(new Error(t('admin.systemUserPage.input_password_again')))
   } else if (value !== createForm.password) {
     callback(new Error("Two inputs don't match!"))
   } else {
@@ -401,8 +401,8 @@ const validateCreatePass2 = (rule: any, value: string, callback: any) => {
 
 const resetPasswordRules: FormRules = {
   new_password: [
-    { required: true, message: 'Please input new password', trigger: 'blur' },
-    { min: 8, message: 'Password must be at least 8 characters', trigger: 'blur' },
+    { required: true, message: t('admin.systemUserPage.input_new_password'), trigger: 'blur' },
+    { min: 8, message: t('admin.systemUserPage.password_min_8'), trigger: 'blur' },
   ],
   confirm_password: [
     { validator: validatePass2, trigger: 'blur' },
@@ -411,16 +411,16 @@ const resetPasswordRules: FormRules = {
 
 const createRules: FormRules = {
   username: [
-    { required: true, message: 'Please input username', trigger: 'blur' },
-    { min: 3, max: 20, message: 'Length should be 3 to 20 characters', trigger: 'blur' },
+    { required: true, message: t('admin.systemUserPage.input_username'), trigger: 'blur' },
+    { min: 3, max: 20, message: t('admin.systemUserPage.username_length'), trigger: 'blur' },
   ],
   email: [
-    { required: true, message: 'Please input email', trigger: 'blur' },
-    { type: 'email', message: 'Please input correct email address', trigger: 'blur' },
+    { required: true, message: t('admin.systemUserPage.input_email'), trigger: 'blur' },
+    { type: 'email', message: t('admin.systemUserPage.email_invalid'), trigger: 'blur' },
   ],
   password: [
     { validator: validatePass, trigger: 'blur' },
-    { min: 6, message: 'Password must be at least 6 characters', trigger: 'blur' },
+    { min: 6, message: t('admin.systemUserPage.password_min_6'), trigger: 'blur' },
   ],
   confirmPassword: [
     { validator: validateCreatePass2, trigger: 'blur' },
@@ -484,7 +484,7 @@ const loadUsers = async () => {
     )
   } catch (error) {
     console.error('Failed to load users:', error)
-    ElMessage.error('Failed to load users')
+    ElMessage.error(t('admin.systemUserPage.load_failed'))
   } finally {
     loading.value = false
   }
@@ -502,7 +502,7 @@ const handleCreate = async () => {
           email: createForm.email,
           password: createForm.password,
         })
-        ElMessage.success('User created successfully')
+        ElMessage.success(t('admin.systemUserPage.created_ok'))
         showCreateDialog.value = false
         // Reset form
         createForm.username = ''
@@ -511,7 +511,7 @@ const handleCreate = async () => {
         createForm.confirmPassword = ''
         loadUsers()
       } catch (error) {
-        ElMessage.error('Failed to create user')
+        ElMessage.error(t('admin.systemUserPage.create_failed'))
       } finally {
         creating.value = false
       }
@@ -533,10 +533,10 @@ const handleAction = async (command: string, user: any) => {
 
 const toggleUserStatus = async (user: any) => {
   try {
-    const action = user.is_active ? 'deactivate' : 'activate'
+    const action = user.is_active ? t('admin.systemUserPage.deactivate') : t('admin.systemUserPage.activate')
     await ElMessageBox.confirm(
       `Are you sure you want to ${action} this user?`,
-      'Confirm',
+      t('admin.systemUserPage.confirm'),
       { type: 'warning' }
     )
     
@@ -547,12 +547,12 @@ const toggleUserStatus = async (user: any) => {
       await usersApi.activateUser(user.id)
     }
     
-    ElMessage.success(`User ${action}d successfully`)
+    ElMessage.success(t('admin.systemUserPage.toggle_ok', { action }))
     loadUsers()
   } catch (error: any) {
     if (error !== 'cancel') {
       console.error('Failed to toggle user status:', error)
-      ElMessage.error(error.response?.data?.detail || 'Operation failed')
+      ElMessage.error(error.response?.data?.detail || t('admin.systemUserPage.operation_failed'))
     }
   }
 }
@@ -568,13 +568,13 @@ const viewRoles = async (user: any) => {
     // Load available roles
     availableRoles.value = await rbacApi.getRoles()
   } catch (error) {
-    ElMessage.error('Failed to load role information')
+    ElMessage.error(t('admin.systemUserPage.role_info_failed'))
   }
 }
 
 const assignRole = async () => {
   if (!selectedUser.value || !roleForm.role_id) {
-    ElMessage.warning('Please select a role')
+    ElMessage.warning(t('admin.systemUserPage.select_role_first'))
     return
   }
   
@@ -585,7 +585,7 @@ const assignRole = async () => {
       resource_id: roleForm.resource_id || null,
     })
     
-    ElMessage.success('Role assigned successfully')
+    ElMessage.success(t('admin.systemUserPage.role_assigned'))
     
     // Close the dialog
     showRoleDialog.value = false
@@ -613,12 +613,12 @@ const revokeRole = async (assignment: RoleAssignment) => {
   
   try {
     await ElMessageBox.confirm(
-      `Are you sure you want to revoke the "${assignment.role_name}" role?`,
-      'Confirm Revocation',
-      { 
+      t('admin.systemUserPage.revoke_confirm', { role: assignment.role_name }),
+      t('admin.systemUserPage.revoke_confirm_title'),
+      {
         type: 'warning',
-        confirmButtonText: 'Revoke',
-        cancelButtonText: 'Cancel',
+        confirmButtonText: t('admin.systemUserPage.revoke'),
+        cancelButtonText: t('common.cancel'),
       }
     )
     
@@ -638,7 +638,7 @@ const revokeRole = async (assignment: RoleAssignment) => {
     await loadUsers()
   } catch (error: any) {
     if (error !== 'cancel') {
-      ElMessage.error(error.response?.data?.detail || 'Failed to revoke role')
+      ElMessage.error(error.response?.data?.detail || t('admin.systemUserPage.revoke_failed'))
     }
   }
 }
@@ -677,7 +677,7 @@ const handleResetPassword = async () => {
           force_change: resetPasswordForm.force_change,
         })
         
-        ElMessage.success('Password reset successfully')
+        ElMessage.success(t('admin.systemUserPage.password_reset_ok'))
         showResetPasswordDialogVisible.value = false
         
         // Clear sensitive data
@@ -685,7 +685,7 @@ const handleResetPassword = async () => {
         resetPasswordForm.confirm_password = ''
       } catch (error: any) {
         console.error('Failed to reset password:', error)
-        ElMessage.error(error.response?.data?.detail || 'Failed to reset password')
+        ElMessage.error(error.response?.data?.detail || t('admin.systemUserPage.password_reset_failed'))
       } finally {
         resettingPassword.value = false
       }
@@ -696,32 +696,24 @@ const handleResetPassword = async () => {
 const handleDeleteUser = async (user: any) => {
   try {
     await ElMessageBox.confirm(
-      `Are you sure you want to permanently delete user "${user.username}"?\n\n` +
-      `This will:\n` +
-      `• Revoke all active sessions\n` +
-      `• Remove all role assignments\n` +
-      `• Delete personal access tokens\n` +
-      `• Delete audit logs\n\n` +
-      `The linked Git user (if any) will NOT be deleted.\n` +
-      `Reviews and scores will NOT be affected.\n\n` +
-      `This action CANNOT be undone.`,
-      'Permanently Delete User',
+      t('admin.systemUserPage.delete_confirm', { name: user.username }),
+      t('admin.systemUserPage.delete_confirm_title'),
       {
         type: 'warning',
-        confirmButtonText: 'Yes, delete permanently',
+        confirmButtonText: t('admin.systemUserPage.delete_confirm_button'),
         confirmButtonClass: 'el-button--danger',
-        cancelButtonText: 'Cancel',
+        cancelButtonText: t('common.cancel'),
         dangerouslyUseHTMLString: false,
       }
     )
     
     await usersApi.deleteAuthUser(user.id)
-    ElMessage.success(`User "${user.username}" deleted permanently`)
+    ElMessage.success(t('admin.systemUserPage.deleted_ok', { name: user.username }))
     loadUsers()
   } catch (error: any) {
     if (error !== 'cancel') {
       console.error('Failed to delete user:', error)
-      ElMessage.error(error.response?.data?.detail || 'Failed to delete user')
+      ElMessage.error(error.response?.data?.detail || t('admin.systemUserPage.delete_failed'))
     }
   }
 }
@@ -742,7 +734,7 @@ onMounted(() => {
   align-items: center;
 }
 
-.card-header h2 {
+.card-header h1 {
   margin: 0;
   font-size: 20px;
 }
@@ -771,7 +763,7 @@ onMounted(() => {
 }
 
 .text-muted {
-  color: #909399;
+  color: var(--el-text-color-secondary);
   font-size: 13px;
 }
 

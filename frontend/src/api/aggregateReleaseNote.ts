@@ -1,5 +1,6 @@
 import request from '@/utils/request'
 import type { ReleaseCompareResponse } from '@/api/releaseDiff'
+import type { ReleaseNoteContributor } from '@/api/releaseNotes'
 
 export interface AggregateReleaseNoteRequest {
   project_key: string
@@ -89,6 +90,8 @@ export interface AggregateReleaseNoteResponse {
   packages: AggregatePackageEntry[]
   /** `name@version` of every package both versions hold unchanged */
   unchanged_packages: string[]
+  /** The people behind the span - app commits and every moved package alike */
+  contributors: ReleaseNoteContributor[]
   summary: AggregateReleaseNoteSummary
 }
 

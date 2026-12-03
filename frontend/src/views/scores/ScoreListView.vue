@@ -58,7 +58,7 @@
       </el-form>
 
       <!-- Scores Table -->
-      <el-table :data="scores" v-loading="loading" stripe style="width: 100%" row-key="id">
+      <el-table :data="scores" v-loading="loading" stripe row-key="id">
         <template #empty>
           <div class="empty-data">
             <el-empty description="No scores found">
@@ -137,16 +137,18 @@
         </el-table-column>
         <el-table-column prop="branch_info" :label="t('scores.filters.branch', 'Branch')" width="180">
           <template #default="{ row }">
-            <div class="branch-info" :class="{ 'branch-info-multiline': isLongBranch(row.source_branch, row.target_branch) }">
+            <!-- One line per row: each side shrinks and ellipsizes within the column,
+                 so a long name is shortened once instead of being printed again on a
+                 second line. The full name stays in the title. -->
+            <div class="branch-info">
               <div class="branch-line">
-                <span class="source-branch" :title="row.source_branch">{{ truncateBranch(row.source_branch) }}</span>
+                <span class="source-branch" :title="row.source_branch || undefined">
+                  {{ row.source_branch || 'N/A' }}
+                </span>
                 <span class="branch-arrow">→</span>
-                <span class="target-branch" :title="row.target_branch">{{ truncateBranch(row.target_branch) }}</span>
-              </div>
-              <div v-if="isLongBranch(row.source_branch, row.target_branch)" class="branch-line-full">
-                <span class="source-branch-full" :title="row.source_branch">{{ row.source_branch }}</span>
-                <span class="branch-arrow">→</span>
-                <span class="target-branch-full" :title="row.target_branch">{{ row.target_branch }}</span>
+                <span class="target-branch" :title="row.target_branch || undefined">
+                  {{ row.target_branch || 'N/A' }}
+                </span>
               </div>
             </div>
           </template>
@@ -296,36 +298,6 @@ const truncateFilename = (filename: string | undefined | null) => {
     return `.../${parts.slice(-2).join('/')}`
   }
   return filename.length > 30 ? `...${filename.slice(-30)}` : filename
-}
-
-const truncateBranch = (branch: string | undefined | null) => {
-  if (!branch) return 'N/A'
-  // For long branch names, show first and last parts
-  const maxLength = 15
-  if (branch.length <= maxLength) return branch
-  
-  // If it contains slashes (path-like), show first/last segments
-  const parts = branch.split('/')
-  if (parts.length > 1) {
-    const first = parts[0]
-    const last = parts[parts.length - 1]
-    if ((first + '/' + last).length <= maxLength) {
-      return `${first}/.../${last}`
-    }
-  }
-  
-  // Otherwise just truncate with ellipsis
-  return `${branch.substring(0, maxLength - 3)}...`
-}
-
-const isLongBranch = (sourceBranch: string | undefined | null, targetBranch: string | undefined | null) => {
-  // Consider branches "long" if combined display would exceed column width
-  const sourceLen = sourceBranch?.length || 0
-  const targetLen = targetBranch?.length || 0
-  const totalLen = sourceLen + targetLen + 3 // +3 for arrow and spaces
-  
-  // If total length exceeds threshold, use multiline display
-  return totalLen > 35 || (sourceLen > 20 || targetLen > 20)
 }
 
 const getScoreColor = (score: number) => {
@@ -619,68 +591,46 @@ h2 {
   font-size: 13px;
 }
 
-/* Branch info styling */
+/* Branch info styling: one line, both names share the column and each one
+   ellipsizes on its own, so neither is ever repeated below the other */
 .branch-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  min-width: 0;
   font-size: 12px;
-}
-
-.branch-info-multiline {
-  min-height: 40px;
-  justify-content: center;
 }
 
 .branch-line {
   display: flex;
   align-items: center;
   gap: 4px;
+  min-width: 0;
   white-space: nowrap;
 }
 
-.branch-line-full {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 10px;
-  opacity: 0.85;
+.source-branch,
+.target-branch {
+  /* Content width when the name fits, so a short pair stays next to the arrow;
+     half the column at most, ellipsized, when it does not */
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 48%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
 }
 
 .source-branch {
   color: var(--el-color-success);
-  font-weight: 500;
-  max-width: 70px;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-.source-branch-full {
-  color: var(--el-color-success);
-  font-weight: 500;
-  word-break: break-all;
-  line-height: 1.3;
+.target-branch {
+  color: var(--el-color-primary);
 }
 
 .branch-arrow {
   color: var(--el-text-color-secondary);
   font-size: 14px;
   flex-shrink: 0;
-}
-
-.target-branch {
-  color: var(--el-color-primary);
-  font-weight: 500;
-  max-width: 70px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.target-branch-full {
-  color: var(--el-color-primary);
-  font-weight: 500;
-  word-break: break-all;
-  line-height: 1.3;
 }
 
 /* Score cell styling */
@@ -722,13 +672,13 @@ h2 {
 }
 
 /* PR link styling */
+/* The hover underline is Element Plus's own: `el-link` draws it as an absolutely
+   positioned ::after border along the bottom of the box. Adding text-decoration
+   here painted a second line at the text baseline, which read as a doubled
+   underscore on hover. Colour and underline both come from the component. */
 .pr-link {
   font-weight: 500;
-  transition: all 0.2s ease;
-}
-
-.pr-link:hover {
-  text-decoration: underline;
+  transition: color 0.2s ease;
 }
 
 /* Empty data state */

@@ -125,7 +125,11 @@ const REFS = {
   project_key: 'ALPHA',
   repository_slug: 'alpha-api',
   git_provider: 'bitbucket_server',
-  tags: ['v1.0.0', 'v1.1.0'],
+  // The refs the tests type have to be among the ones the repository reports: a
+  // ref that is not in the listing is refused once the listing arrives, and these
+  // arrive behind a debounce, so typing one the fixture omits would only work
+  // until the listing loaded.
+  tags: ['v1.0.0', 'v1.1.0', 'v1.2.0', 'v1.3.0'],
   branches: ['main', 'release/1.0'],
 }
 
@@ -479,9 +483,21 @@ describe('ReleasesView', () => {
     await flushPromises()
     expect(releaseDiffApi.compare).toHaveBeenCalledTimes(1)
 
+    // Turning the refs around only re-asks for a comparison that is actually on the
+    // page, so the answer has to be rendered first. Waiting on the strip rather than
+    // on a fixed number of ticks keeps a loaded machine from swapping mid-flight,
+    // where the view is still waiting for the response it will then discard.
+    await waitFor(() =>
+      wrapper
+        .findAll('button')
+        .some((button) => button.text().includes(enMessages.releaseDiff.handoff_to_check)),
+    )
+
     // the answer on the page was read the way round that has just been exchanged, so
     // the comparison is asked for again rather than left standing for the other way
-    await wrapper.find('[data-test="swap-refs"]').trigger('click')
+    const swapButton = wrapper.find('[data-test="swap-refs"]')
+    expect(swapButton.attributes('disabled')).toBeUndefined()
+    await swapButton.trigger('click')
     await flushPromises()
 
     expect(releaseDiffApi.compare).toHaveBeenCalledTimes(2)
@@ -613,7 +629,9 @@ describe('ReleasesView', () => {
     expect(releaseDiffApi.listRefs).toHaveBeenCalledWith(
       expect.objectContaining({ project_key: 'ALPHA', repository_slug: 'alpha-api' }),
     )
-    expect(wrapper.text()).toContain('2 tag(s) / 2 branch(es) loaded')
+    expect(wrapper.text()).toContain(
+      `${REFS.tags.length} tag(s) / ${REFS.branches.length} branch(es) loaded`,
+    )
   })
 
   it('refreshes the ref suggestions through the provider, bypassing the cache', async () => {

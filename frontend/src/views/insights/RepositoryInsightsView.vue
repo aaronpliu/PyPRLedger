@@ -87,7 +87,7 @@
 
         <el-card v-if="reading" shadow="never" class="recent-card">
           <template #header>{{ t('insights.recent_title') }}</template>
-          <el-table :data="reading.recent" style="width: 100%" data-test="insights-recent">
+          <el-table :data="reading.recent" data-test="insights-recent">
             <el-table-column :label="t('insights.col_pr')" min-width="200">
               <template #default="{ row }">
                 <span class="pr-id">#{{ row.pull_request_id }}</span>

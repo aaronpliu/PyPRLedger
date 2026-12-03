@@ -3,7 +3,7 @@
     <el-card>
       <template #header>
         <div class="card-header">
-          <h2>{{ t('admin.projectRegistry') }}</h2>
+          <h1>{{ t('admin.projectRegistry') }}</h1>
           <el-button type="primary" @click="showRegisterDialog = true">
             <el-icon><Plus /></el-icon>
             Register Project
@@ -13,8 +13,8 @@
 
       <!-- Application Filter -->
       <el-form :inline="true" class="filter-form">
-        <el-form-item label="Application">
-          <el-select v-model="selectedApp" placeholder="All Applications" clearable style="width: 250px" @change="handleFilterChange">
+        <el-form-item :label="t('admin.projectRegistryPage.app')">
+          <el-select v-model="selectedApp" :placeholder="t('admin.projectRegistryPage.all_applications')" clearable style="width: 250px" @change="handleFilterChange">
             <el-option 
               v-for="app in apps" 
               :key="app.app_name" 
@@ -23,10 +23,10 @@
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="Search">
+        <el-form-item :label="t('common.search')">
           <el-input
             v-model="searchTerm"
-            placeholder="Search project key, repo slug, or description"
+            :placeholder="t('admin.projectRegistryPage.search_placeholder')"
             clearable
             style="width: 320px"
             @clear="handleFilterChange"
@@ -42,10 +42,10 @@
       </el-form>
 
       <!-- Projects Table -->
-      <el-table :data="projects" v-loading="loading" stripe style="width: 100%">
+      <el-table :data="projects" v-loading="loading" stripe>
         <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column prop="app_name" label="Application" width="180" />
-        <el-table-column label="App alias" width="220">
+        <el-table-column prop="app_name" :label="t('admin.projectRegistryPage.app')" width="180" />
+        <el-table-column :label="t('admin.projectRegistryPage.app_alias')" width="220">
           <template #default="{ row }">
             <div class="alias-cell">
               <!-- An empty alias is not a gap: it means the application name is asked for -->
@@ -67,7 +67,7 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="Kind" width="170">
+        <el-table-column :label="t('admin.projectRegistryPage.kind')" width="170">
           <template #default="{ row }">
             <!-- What a registration is, set where it is read. Empty is a choice of its
                  own: it is where every registration starts, and what keeps behaving as
@@ -80,36 +80,36 @@
               data-test="kind-select"
               @change="(value: string) => handleKindChange(row, value)"
             >
-              <el-option label="Not set" value="" />
-              <el-option label="Application" value="application" />
-              <el-option label="Package" value="package" />
+              <el-option :label="t('admin.projectRegistryPage.not_set')" value="" />
+              <el-option :label="t('admin.projectRegistryPage.kind_application')" value="application" />
+              <el-option :label="t('admin.projectRegistryPage.kind_package')" value="package" />
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column prop="project_key" label="Project Key" width="150" />
-        <el-table-column prop="repository_slug" label="Repository Slug" min-width="200" />
-        <el-table-column prop="git_provider" label="Git Provider" width="180">
+        <el-table-column prop="project_key" :label="t('admin.projectRegistryPage.project_key')" width="150" />
+        <el-table-column prop="repository_slug" :label="t('admin.projectRegistryPage.repository_slug')" min-width="200" />
+        <el-table-column prop="git_provider" :label="t('admin.projectRegistryPage.git_provider')" width="180">
           <template #default="{ row }">
             <el-tag :type="getProviderTagType(row.git_provider)" size="small">
               {{ getProviderLabel(row.git_provider) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="description" label="Description" min-width="200" show-overflow-tooltip />
-        <el-table-column prop="created_date" label="Created" width="180">
+        <el-table-column prop="description" :label="t('common.description')" min-width="200" show-overflow-tooltip />
+        <el-table-column prop="created_date" :label="t('common.created')" width="180">
           <template #default="{ row }">
             {{ formatDate(row.created_date) }}
           </template>
         </el-table-column>
-        <el-table-column label="Actions" width="220" fixed="right">
+        <el-table-column :label="t('common.actions')" width="220" fixed="right">
           <template #default="{ row }">
             <!-- What is about the row as a whole: what it is and what it is called are
                  set in their own columns -->
             <el-button size="small" type="primary" @click="handleUpdate(row)">
-              Move App
+              {{ t('admin.projectRegistryPage.move_app') }}
             </el-button>
             <el-button size="small" type="danger" @click="handleUnregister(row)">
-              Unregister
+              {{ t('admin.projectRegistryPage.unregister') }}
             </el-button>
           </template>
         </el-table-column>
@@ -130,16 +130,16 @@
     </el-card>
 
     <!-- Register Project Dialog -->
-    <el-dialog v-model="showRegisterDialog" title="Register Project to Application" width="600px">
+    <el-dialog v-model="showRegisterDialog" :title="t('admin.projectRegistryPage.register_title')" width="600px">
       <el-form :model="registerForm" :rules="registerRules" ref="registerFormRef" label-width="140px">
-        <el-form-item label="Application Name" prop="appName">
+        <el-form-item :label="t('admin.projectRegistryPage.app_name')" prop="appName">
           <el-input v-model="registerForm.appName" placeholder="e.g., ECOMMERCE, MOBILE-APP" />
         </el-form-item>
         
         <el-form-item label="Project Key" prop="projectKey">
           <el-select 
             v-model="registerForm.projectKey" 
-            placeholder="Select project key" 
+            :placeholder="t('admin.projectRegistryPage.select_project_key')" 
             filterable
             style="width: 100%"
           >
@@ -155,7 +155,7 @@
         <el-form-item label="Repository Slug" prop="repositorySlug">
           <el-select 
             v-model="registerForm.repositorySlug" 
-            placeholder="Select repository slug" 
+            :placeholder="t('admin.projectRegistryPage.select_repository_slug')" 
             filterable
             :disabled="!registerForm.projectKey"
             :loading="loadingRepositories"
@@ -181,30 +181,22 @@
           </el-select>
         </el-form-item>
 
-        <el-form-item label="App alias" prop="appAlias">
+        <el-form-item :label="t('admin.projectRegistryPage.app_alias')" prop="appAlias">
           <el-input
             v-model="registerForm.appAlias"
             maxlength="64"
             placeholder="Optional - follows the application name when empty"
           />
-          <div class="field-hint">
-            The name the dependency database knows this application as, when it differs from
-            the application name. Only the Releases pages ask it for this name.
-          </div>
+          <div class="field-hint">{{ t('admin.projectRegistryPage.alias_hint') }}</div>
         </el-form-item>
 
-        <el-form-item label="Kind" prop="registryKind">
+        <el-form-item :label="t('admin.projectRegistryPage.kind')" prop="registryKind">
           <el-select v-model="registerForm.registryKind" style="width: 100%">
-            <el-option label="Application" value="application" />
-            <el-option label="Package" value="package" />
-            <el-option label="Not set" value="" />
+            <el-option :label="t('admin.projectRegistryPage.kind_application')" value="application" />
+            <el-option :label="t('admin.projectRegistryPage.kind_package')" value="package" />
+            <el-option :label="t('admin.projectRegistryPage.not_set')" value="" />
           </el-select>
-          <div class="field-hint">
-            What this repository is. The Release Dependency Graph and the App Diff leave
-            out the repositories marked as packages, because the dependency database holds
-            no release records for those - and they offer everything that is not
-            classified, so leaving this unset changes nothing.
-          </div>
+          <div class="field-hint">{{ t('admin.projectRegistryPage.kind_hint') }}</div>
         </el-form-item>
 
         <el-form-item label="Description" prop="description">
@@ -212,7 +204,7 @@
             v-model="registerForm.description" 
             type="textarea" 
             :rows="3"
-            placeholder="Optional description" 
+            :placeholder="t('admin.projectRegistryPage.optional_description')" 
           />
         </el-form-item>
       </el-form>
@@ -221,14 +213,14 @@
         <span class="dialog-footer">
           <el-button @click="showRegisterDialog = false">Cancel</el-button>
           <el-button type="primary" :loading="registering" @click="handleRegister">
-            Register
+            {{ t('admin.projectRegistryPage.register') }}
           </el-button>
         </span>
       </template>
     </el-dialog>
 
     <!-- Update Project Dialog -->
-    <el-dialog v-model="showUpdateDialog" title="Move Project to Different Application" width="600px">
+    <el-dialog v-model="showUpdateDialog" :title="t('admin.projectRegistryPage.move_title')" width="600px">
       <el-form :model="updateForm" :rules="updateRules" ref="updateFormRef" label-width="140px">
         <el-alert 
           :title="`Current: ${selectedProject?.app_name}`" 
@@ -245,8 +237,8 @@
           <el-input :value="selectedProject?.repository_slug" disabled />
         </el-form-item>
         
-        <el-form-item label="New Application" prop="newAppName">
-          <el-input v-model="updateForm.newAppName" placeholder="Enter new application name" />
+        <el-form-item :label="t('admin.projectRegistryPage.new_application')" prop="newAppName">
+          <el-input v-model="updateForm.newAppName" :placeholder="t('admin.projectRegistryPage.new_application_placeholder')" />
         </el-form-item>
       </el-form>
       
@@ -261,7 +253,7 @@
     </el-dialog>
 
     <!-- App Alias Dialog -->
-    <el-dialog v-model="showAliasDialog" title="Dependency Database Name" width="600px">
+    <el-dialog v-model="showAliasDialog" :title="t('admin.projectRegistryPage.alias_title')" width="600px">
       <el-form :model="aliasForm" label-width="140px">
         <el-form-item label="Project Key">
           <el-input :value="selectedProject?.project_key" disabled />
@@ -271,7 +263,7 @@
           <el-input :value="selectedProject?.repository_slug" disabled />
         </el-form-item>
 
-        <el-form-item label="Application">
+        <el-form-item :label="t('admin.projectRegistryPage.app')">
           <el-input :value="selectedProject?.app_name" disabled />
         </el-form-item>
 
@@ -283,11 +275,7 @@
             clearable
             :placeholder="aliasPlaceholder"
           />
-          <div class="field-hint">
-            The name the dependency database knows this application as, when it differs from
-            the application name. Leave it empty to ask for the application name, and only
-            the Releases pages are affected either way.
-          </div>
+          <div class="field-hint">{{ t('admin.projectRegistryPage.alias_hint') }}</div>
         </el-form-item>
       </el-form>
 
@@ -295,7 +283,7 @@
         <span class="dialog-footer">
           <el-button @click="showAliasDialog = false">Cancel</el-button>
           <el-button type="primary" :loading="updatingAlias" @click="handleAliasSubmit">
-            Save
+            {{ t('common.save') }}
           </el-button>
         </span>
       </template>
@@ -430,7 +418,7 @@ const loadApps = async () => {
     apps.value = await projectRegistryApi.listApps()
   } catch (error) {
     console.error('Failed to load apps:', error)
-    ElMessage.error('Failed to load applications')
+    ElMessage.error(t('admin.projectRegistryPage.load_apps_failed'))
   }
 }
 
@@ -439,7 +427,7 @@ const loadAvailableProjects = async () => {
     availableProjects.value = await projectsApi.getAllProjects()
   } catch (error) {
     console.error('Failed to load projects:', error)
-    ElMessage.error('Failed to load projects for dropdown')
+    ElMessage.error(t('admin.projectRegistryPage.load_dropdown_failed'))
   }
 }
 
@@ -454,7 +442,7 @@ const loadRepositoriesForProject = async (projectKey: string) => {
     availableRepositories.value = await projectsApi.getProjectRepositories(projectKey)
   } catch (error) {
     console.error('Failed to load repositories:', error)
-    ElMessage.error('Failed to load repositories')
+    ElMessage.error(t('admin.projectRegistryPage.load_repos_failed'))
     availableRepositories.value = []
   } finally {
     loadingRepositories.value = false
@@ -474,7 +462,7 @@ const loadProjects = async () => {
     totalItems.value = response.total
   } catch (error) {
     console.error('Failed to load projects:', error)
-    ElMessage.error('Failed to load projects')
+    ElMessage.error(t('admin.projectRegistryPage.load_projects_failed'))
     projects.value = []
     totalItems.value = 0
   } finally {
@@ -515,7 +503,7 @@ const handleRegister = async () => {
           registerForm.appAlias || undefined,
           registerForm.registryKind
         )
-        ElMessage.success('Project registered successfully')
+        ElMessage.success(t('admin.projectRegistryPage.registered'))
         showRegisterDialog.value = false
         // Reset form
         registerForm.appName = ''
@@ -556,7 +544,7 @@ const handleUpdateSubmit = async () => {
           selectedProject.value.repository_slug,
           updateForm.newAppName
         )
-        ElMessage.success('Project updated successfully')
+        ElMessage.success(t('admin.projectRegistryPage.updated'))
         showUpdateDialog.value = false
         // Reload data
         await loadApps()
@@ -587,12 +575,17 @@ const handleKindChange = async (project: ProjectRegistry, kind: string) => {
     )
     ElMessage.success(
       kind === ''
-        ? `${project.project_key}/${project.repository_slug} is left unclassified`
-        : `${project.project_key}/${project.repository_slug} is now a ${kind}`
+        ? t('admin.projectRegistryPage.kind_unset', {
+            path: `${project.project_key}/${project.repository_slug}`,
+          })
+        : t('admin.projectRegistryPage.kind_set', {
+            path: `${project.project_key}/${project.repository_slug}`,
+            kind,
+          })
     )
     await loadProjects()
   } catch (error: any) {
-    const message = error.response?.data?.detail?.message || 'Failed to update the kind'
+    const message = error.response?.data?.detail?.message || t('admin.projectRegistryPage.kind_failed')
     ElMessage.error(message)
   }
 }
@@ -615,12 +608,12 @@ const handleAliasSubmit = async () => {
       aliasForm.appAlias.trim()
     )
     ElMessage.success(
-      `The dependency database will be asked for '${result.dependency_app_name}'`
+      t('admin.projectRegistryPage.alias_saved', { name: result.dependency_app_name })
     )
     showAliasDialog.value = false
     await loadProjects()
   } catch (error: any) {
-    const message = error.response?.data?.detail?.message || 'Failed to update the app alias'
+    const message = error.response?.data?.detail?.message || t('admin.projectRegistryPage.alias_failed')
     ElMessage.error(message)
   } finally {
     updatingAlias.value = false
@@ -630,13 +623,13 @@ const handleAliasSubmit = async () => {
 const handleUnregister = async (project: ProjectRegistry) => {
   try {
     await ElMessageBox.confirm(
-      `Are you sure you want to unregister ${project.project_key}/${project.repository_slug}?`,
-      'Confirm Unregistration',
+      t('admin.projectRegistryPage.unregister_confirm', { path: `${project.project_key}/${project.repository_slug}` }),
+      t('admin.projectRegistryPage.unregister_confirm_title'),
       { type: 'warning' }
     )
     
     await projectRegistryApi.unregisterProject(project.project_key, project.repository_slug)
-    ElMessage.success('Project unregistered successfully')
+    ElMessage.success(t('admin.projectRegistryPage.unregistered'))
     // Reload data
     await loadApps()
     await loadProjects()
@@ -669,7 +662,7 @@ onMounted(async () => {
   align-items: center;
 }
 
-.card-header h2 {
+.card-header h1 {
   margin: 0;
   font-size: 20px;
 }

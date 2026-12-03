@@ -44,7 +44,7 @@
               class="pr-link"
             >
               {{ review.pull_request_id }}
-              <el-icon style="margin-left: 4px;"><Link /></el-icon>
+              <el-icon class="u-ml-4"><Link /></el-icon>
             </a>
             <span v-else>{{ review?.pull_request_id }}</span>
           </el-descriptions-item>
@@ -189,7 +189,7 @@
                 :title="review.ai_suggestions.overall_assessment"
                 type="info"
                 :closable="false"
-                style="margin-bottom: 16px"
+                class="u-mb-16"
               />
               
               <div v-if="review.ai_suggestions.issues && review.ai_suggestions.issues.length > 0">

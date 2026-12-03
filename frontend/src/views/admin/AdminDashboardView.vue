@@ -2,7 +2,7 @@
   <div class="admin-dashboard">
     <header class="dashboard-header">
       <div>
-        <h2>{{ t('admin.dashboard.title') }}</h2>
+        <h1>{{ t('admin.dashboard.title') }}</h1>
         <p class="dashboard-subtitle">{{ t('admin.dashboard.subtitle') }}</p>
       </div>
       <el-button
@@ -104,7 +104,7 @@
             v-if="!loadingSessions && recentSessions.length === 0"
             :description="t('common.noData')"
           />
-          <el-table v-else-if="!loadingSessions" :data="recentSessions" style="width: 100%">
+          <el-table v-else-if="!loadingSessions" :data="recentSessions">
             <el-table-column prop="username" :label="t('admin.dashboard.sessionUser')" width="150" />
             <el-table-column prop="ip_address" :label="t('admin.dashboard.ipAddress')" width="140" />
             <el-table-column prop="created_at" :label="t('admin.dashboard.loginTime')">
@@ -295,7 +295,7 @@ onMounted(refreshAll)
   flex-wrap: wrap;
 }
 
-.dashboard-header h2 {
+.dashboard-header h1 {
   margin: 0;
   font-size: 20px;
   font-weight: 600;

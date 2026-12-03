@@ -94,7 +94,11 @@ const brandPoints = computed(() => [
 .auth-split {
   position: relative;
   display: flex;
+  /* vh is the fallback; dvh is what mobile browsers need, since their chrome
+     shrinks the visual viewport and a 100vh page ends up taller than the
+     screen. Declared for everyone, not only for reduced-motion readers. */
   min-height: 100vh;
+  min-height: 100dvh;
   /* One navy canvas carries both halves: whatever divides them is content,
      not a painted boundary. Two steps lighter than the old near-black so
      the page reads deep blue rather than charcoal */
@@ -130,7 +134,6 @@ const brandPoints = computed(() => [
 .aurora-blob {
   position: absolute;
   border-radius: 50%;
-  will-change: transform;
 }
 
 .aurora-blob-sky {
@@ -160,12 +163,15 @@ const brandPoints = computed(() => [
   animation: aurora-drift 24s ease-in-out infinite alternate;
 }
 
+/* Translation only: scaling a layer that carries a 110px blur makes the
+   browser re-rasterise it every frame, which is where the drift used to cost
+   the most on weaker GPUs */
 @keyframes aurora-drift {
   from {
-    transform: translate(0, 0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
   to {
-    transform: translate(40px, -30px) scale(1.12);
+    transform: translate3d(48px, -32px, 0);
   }
 }
 
@@ -332,7 +338,7 @@ const brandPoints = computed(() => [
 .brand-point {
   display: flex;
   align-items: flex-start;
-  gap: 14px;
+  gap: 16px;
 }
 
 .brand-point-icon {
@@ -352,7 +358,7 @@ const brandPoints = computed(() => [
 .brand-point-text {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 }
 
 .brand-point-text b {
@@ -451,7 +457,9 @@ const brandPoints = computed(() => [
        the DOM, so the order is put back explicitly here */
     order: -1;
     width: auto;
-    padding: 32px 24px;
+    /* the right gutter keeps the lockup clear of the fixed switcher tile
+       (~68px wide, 16px from the edge), which stays pinned to the corner */
+    padding: 32px 88px 32px 24px;
   }
 
   .brand-content {
@@ -480,9 +488,5 @@ const brandPoints = computed(() => [
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .auth-split {
-    min-height: 100dvh;
-  }
-}
+
 </style>

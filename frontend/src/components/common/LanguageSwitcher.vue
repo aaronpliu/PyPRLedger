@@ -1,6 +1,6 @@
 <template>
   <el-dropdown @command="handleLanguageChange" trigger="click">
-    <span class="language-mark" :title="currentLanguageName" :aria-label="currentLanguageName">
+    <span class="language-mark" :title="currentLanguageName" :aria-label="t('common.language')" role="button" tabindex="0">
       <span
         v-for="glyph in offeredGlyphs"
         :key="glyph"
@@ -9,7 +9,7 @@
       >{{ glyph }}</span>
     </span>
     <template #dropdown>
-      <el-dropdown-menu role="menu" aria-label="Language options">
+      <el-dropdown-menu role="menu" :aria-label="t('common.language')">
         <el-dropdown-item
           v-for="lang in languageStore.availableLanguages"
           :key="lang.code"
@@ -25,9 +25,11 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { useLanguage } from '@/composables/useLanguage'
 
+const { t } = useI18n()
 const languageStore = useLanguage()
 
 /**
@@ -49,34 +51,36 @@ const currentLanguageName = computed(() =>
 
 const handleLanguageChange = (lang: string) => {
   languageStore.setLanguage(lang)
-  ElMessage.success(`Language changed to ${languageStore.getLanguageName(lang)}`)
+  // announced in the language just switched to, not the one left behind
+  ElMessage.success(t('common.language_changed', { language: languageStore.getLanguageName(lang) }))
 }
 </script>
 
 <style scoped>
 /* The two glyphs overlap into a layered monogram: "A" sits behind and
    slightly up-left, "文" in front and down-right, so the mark stays one
-   compact glyph-sized icon with visible depth */
+   compact glyph-sized icon with visible depth.
+   The box itself is at least 24x24: WCAG 2.2 asks for that much target,
+   and the glyphs alone measured ~14x22. */
 .language-mark {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 0;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 2px 0;
   font-size: 12px;
   line-height: 1;
   cursor: pointer;
   user-select: none;
+  border-radius: 6px;
 }
 
-.language-mark {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0;
-  font-size: 12px;
-  line-height: 1;
-  cursor: pointer;
-  user-select: none;
+.language-mark:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }
 
 /* both glyphs in bold theme text colour; the inactive one just steps back

@@ -264,7 +264,7 @@ watch(filter, (value) => {
 }
 .access-count {
   margin-left: auto;
-  color: #909399;
+  color: var(--el-text-color-secondary);
   font-size: 13px;
   white-space: nowrap;
 }

@@ -115,7 +115,7 @@
                           link
                           type="warning"
                           size="small"
-                          style="margin-left: 4px;"
+                          class="u-ml-4"
                         >
                           <el-icon><InfoFilled /></el-icon>
                         </el-button>
@@ -209,7 +209,7 @@
 
             <div v-show="delegationDirection === 'received'" v-loading="loadingReceived" class="delegation-table-wrapper">
               <el-empty v-if="receivedDelegations.length === 0" :description="t('profile.delegations.no_received')" />
-              <el-table v-else :data="receivedDelegations" stripe style="width: 100%">
+              <el-table v-else :data="receivedDelegations" stripe>
                     <el-table-column prop="role_name" :label="t('profile.delegations.role')" width="130">
                       <template #default="{ row }">
                         <el-tag :type="getRoleTagType(row.role_name || '')" size="small">
@@ -251,7 +251,7 @@
 
                 <div v-show="delegationDirection === 'sent'" v-loading="loadingSent" class="delegation-table-wrapper">
                   <el-empty v-if="sentDelegations.length === 0" :description="t('profile.delegations.no_sent')" />
-                  <el-table v-else :data="sentDelegations" stripe style="width: 100%">
+                  <el-table v-else :data="sentDelegations" stripe>
                     <el-table-column prop="role_name" :label="t('profile.delegations.role')" width="130">
                       <template #default="{ row }">
                         <el-tag :type="getRoleTagType(row.role_name || '')" size="small">
@@ -316,7 +316,7 @@
               </el-button>
             </div>
 
-            <el-table :data="sessions" v-loading="loadingSessions" stripe style="width: 100%">
+            <el-table :data="sessions" v-loading="loadingSessions" stripe>
               <el-table-column :label="t('profile.sessions.session')" min-width="200">
                 <template #default="{ row }">
                   <div class="session-id-cell">

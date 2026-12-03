@@ -1,9 +1,21 @@
 <template>
   <el-container class="admin-layout">
+    <!-- Narrow screens: the sidebar leaves the flow and slides over the page,
+         so the content keeps the full width instead of 190px of it -->
+    <div
+      v-if="isMobile && sidebarOpen"
+      class="sidebar-backdrop"
+      @click="sidebarOpen = false"
+    />
+
     <!-- Sidebar -->
-    <el-aside width="200px" class="admin-sidebar">
+    <el-aside
+      width="200px"
+      :class="['admin-sidebar', { 'is-open': sidebarOpen }]"
+    >
       <div class="sidebar-header">
-        <h2>{{ t('menu.adminPanel') }}</h2>
+        <!-- chrome, not content: a span keeps it out of the heading outline -->
+        <span class="sidebar-brand">{{ t('menu.adminPanel') }}</span>
       </div>
       <el-menu
         :default-active="activeMenu"
@@ -11,6 +23,7 @@
         background-color="var(--el-bg-color)"
         text-color="var(--el-text-color-regular)"
         active-text-color="var(--el-color-primary)"
+        @select="handleMenuSelect"
       >
         <el-menu-item index="/myadmin">
           <el-icon><DataAnalysis /></el-icon>
@@ -58,6 +71,17 @@
     <!-- Main content -->
     <el-container>
       <el-header class="admin-header">
+        <div class="header-left">
+          <el-button
+            class="sidebar-toggle"
+            text
+            :icon="Menu"
+            :aria-label="t('menu.adminPanel')"
+            :aria-expanded="sidebarOpen"
+            @click="sidebarOpen = !sidebarOpen"
+          />
+        </div>
+
         <div class="header-right">
           <!-- Global Search -->
           <div class="header-item">
@@ -116,9 +140,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { User, UserFilled, Lock, Share, Document, Monitor, ArrowDown, DataAnalysis, Folder, Setting, TrendCharts } from '@element-plus/icons-vue'
+import { User, UserFilled, Lock, Share, Document, Monitor, ArrowDown, DataAnalysis, Folder, Setting, TrendCharts, Menu } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
@@ -136,12 +160,42 @@ const route = useRoute()
 // API version state
 const apiVersion = ref<string>('loading...')
 
-// Fetch API version on mount
+const activeMenu = computed(() => route.path)
+
+// ---- Sidebar drawer on narrow screens ----
+// One breakpoint, read from the same media query the CSS uses so the two can
+// never disagree about which layout is on screen
+const MOBILE_QUERY = '(max-width: 960px)'
+const isMobile = ref(false)
+const sidebarOpen = ref(false)
+let mobileMedia: MediaQueryList | null = null
+
+const syncViewport = (event: MediaQueryList | MediaQueryListEvent) => {
+  isMobile.value = event.matches
+  // the drawer is a narrow-screen affordance only: leaving the breakpoint
+  // closes it so the desktop layout never inherits an open overlay
+  if (!event.matches) sidebarOpen.value = false
+}
+
 onMounted(async () => {
   apiVersion.value = await fetchApiVersion()
+  mobileMedia = window.matchMedia(MOBILE_QUERY)
+  syncViewport(mobileMedia)
+  mobileMedia.addEventListener('change', syncViewport)
 })
 
-const activeMenu = computed(() => route.path)
+onBeforeUnmount(() => {
+  mobileMedia?.removeEventListener('change', syncViewport)
+})
+
+// navigating away from the page the drawer was opened on closes it
+watch(() => route.path, () => {
+  sidebarOpen.value = false
+})
+
+const handleMenuSelect = () => {
+  if (isMobile.value) sidebarOpen.value = false
+}
 
 const handleCommand = (command: string) => {
   if (command === 'logout') {
@@ -155,7 +209,26 @@ const handleCommand = (command: string) => {
 
 <style scoped>
 .admin-layout {
+  /* vh for old engines, dvh for mobile browsers whose chrome shrinks the
+     visual viewport */
   height: 100vh;
+  height: 100dvh;
+}
+
+/* the hamburger only exists where the sidebar becomes a drawer */
+.header-left {
+  display: none;
+}
+
+.sidebar-toggle {
+  margin-left: -8px;
+}
+
+.sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(0, 0, 0, 0.38);
 }
 
 .admin-sidebar {
@@ -175,9 +248,13 @@ const handleCommand = (command: string) => {
   border-bottom: 1px solid var(--el-border-color-lighter);
 }
 
-.sidebar-header h2 {
+.sidebar-brand {
   margin: 0;
   font-size: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .admin-header {
@@ -264,5 +341,41 @@ const handleCommand = (command: string) => {
 
 .version-info {
   font-family: monospace;
+}
+
+/* ---- Narrow screens ----
+   Below 960px the sidebar leaves the flow: fixed 200px panel that slides in
+   over the page, opened from the header. The content keeps the whole width,
+   which is what the tables need. */
+@media (max-width: 960px) {
+  .header-left {
+    display: flex;
+    align-items: center;
+  }
+
+  .admin-sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1001;
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+    box-shadow: 4px 0 16px rgba(0, 0, 0, 0.18);
+  }
+
+  .admin-sidebar.is-open {
+    transform: translateX(0);
+  }
+
+  .admin-main {
+    padding: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-sidebar {
+    transition: none;
+  }
 }
 </style>

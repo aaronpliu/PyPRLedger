@@ -62,6 +62,7 @@ from src.schemas.release_note import (
     SUMMARY_DETERMINISTIC,
     SUMMARY_NOTICE_FAILED,
     SUMMARY_LLM,
+    ReleaseNoteContributor,
 )
 from src.services.dependency_api_client import DependencyApiClient
 from src.services.git_providers import BaseGitProvider, get_git_provider
@@ -73,6 +74,7 @@ from src.services.release_diff_service import (
 )
 from src.services.release_note_llm_service import ReleaseNoteLlmService
 from src.services.release_note_service import (
+    ReleaseNoteService,
     build_release_notes_markdown,
     jira_settings,
 )
@@ -276,11 +278,20 @@ class AggregateReleaseNoteService:
             await asyncio.gather(*(self._compare_package(request, entry) for entry in compared))
 
         application = await self._compare_application(request)
+
+        # The comparison comes back with pydantic commit models, but the LLM pass
+        # and the renderer both speak plain dicts (commit.get(...)). Flatten once
+        # and let the summarizer, the renderer and the credits share one list -
+        # section hints the model suggests land on the same dicts that render.
+        application_commits = [
+            commit.model_dump() if hasattr(commit, "model_dump") else commit
+            for commit in application.added_commits or []
+        ]
         summary, summary_source, summary_notice = await self._summarize(
-            request, db, application
+            request, db, application_commits
         )
         application_body = self._render(
-            application.added_commits,
+            application_commits,
             version=request.target_ref,
             previous_version=request.source_ref,
             summary=summary,
@@ -289,6 +300,19 @@ class AggregateReleaseNoteService:
         )
 
         self.metrics.increment_release_diff("aggregate_note", request.git_provider or "default", "built")
+
+        # The combined note covers every repository the span touched, so the
+        # credits panel shows the people behind the application's commits and
+        # behind each moved package's commits alike - one entry per person,
+        # computed the same way the single-repository note does it.
+        credit_commits = list(application_commits)
+        for entry in entries:
+            if entry.comparison is not None:
+                credit_commits.extend(
+                    commit.model_dump() if hasattr(commit, "model_dump") else commit
+                    for commit in entry.comparison.added_commits or []
+                )
+        contributors = await self._contributors(db, credit_commits)
 
         return AggregateReleaseNoteResponse(
             app_name=app_name,
@@ -305,7 +329,27 @@ class AggregateReleaseNoteService:
             packages=entries,
             unchanged_packages=unchanged,
             summary=self._counts(entries, application, len(unchanged)),
+            contributors=contributors,
         )
+
+    async def _contributors(
+        self, db: AsyncSession, commits: list[dict[str, Any]]
+    ) -> list[ReleaseNoteContributor]:
+        """The people behind the whole span, one entry per person.
+
+        The single-repository note builds its credits with ``credits_for``; a
+        combined note simply feeds it a larger list - a person who committed in
+        the application and in a package is still one face. An empty scope or a
+        lookup that fails costs the note nothing but its credits panel.
+        """
+        if not commits:
+            return []
+        try:
+            note_service = ReleaseNoteService(db)
+            return await note_service.credits_for(commits)
+        except Exception as e:  # noqa: BLE001 - credits are decoration, never a failure
+            logger.warning(f"Aggregate note credits failed: {e}")
+            return []
 
     # ------------------------------------------------------------------ #
     # The declared relationship
@@ -523,7 +567,10 @@ class AggregateReleaseNoteService:
         )
 
     async def _summarize(
-        self, request: AggregateReleaseNoteRequest, db: AsyncSession, application: ReleaseCompareResponse
+        self,
+        request: AggregateReleaseNoteRequest,
+        db: AsyncSession,
+        commits: list[dict[str, Any]],
     ) -> tuple[str | None, str | None, str | None]:
         """The one optional LLM pass, over the application's own scope.
 
@@ -542,7 +589,7 @@ class AggregateReleaseNoteService:
                 repository_slug=request.repository_slug,
                 version=request.target_ref,
                 previous_version=request.source_ref,
-                commits=application.added_commits or [],
+                commits=commits,
                 language=request.language,
             )
         except Exception as e:  # noqa: BLE001 - an optional pass must never fail the note
@@ -552,7 +599,7 @@ class AggregateReleaseNoteService:
         if outcome.summary is None:
             return None, SUMMARY_DETERMINISTIC, outcome.notice
 
-        for commit in application.added_commits or []:
+        for commit in commits:
             section = outcome.summary.sections.get(str(commit.get("id")))
             if section:
                 commit["section"] = section
@@ -577,7 +624,10 @@ class AggregateReleaseNoteService:
         """
         base_url, project_keys = jira_settings()
         body = build_release_notes_markdown(
-            [commit.model_dump() for commit in commits or []],
+            [
+                commit.model_dump() if hasattr(commit, "model_dump") else commit
+                for commit in commits or []
+            ],
             version=version,
             previous_version=previous_version,
             jira_base_url=base_url,

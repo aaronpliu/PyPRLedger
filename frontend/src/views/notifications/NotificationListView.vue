@@ -9,33 +9,18 @@
         </el-tooltip>
       </div>
       <div class="header-actions">
-        <el-button type="primary" @click="markAllAsRead" :disabled="unreadCount === 0">
+        <el-button type="primary" @click="markAllAsRead" :disabled="!hasUnread">
           {{ t('notifications.mark_all_read') }}
         </el-button>
-        <el-button @click="loadNotifications">
+        <el-button :aria-label="t('common.refresh')" :title="t('common.refresh')" @click="loadNotifications">
           <el-icon><Refresh /></el-icon>
         </el-button>
       </div>
     </div>
 
-    <!-- Stats chips + filters share one toolbar row so the board below keeps
-         every pixel of the page height -->
+    <!-- Filters only: the counts live in the column headers, so there is one
+         place to read "how many" instead of a summary row repeating them -->
     <div class="toolbar">
-      <div class="stat-chips" v-if="stats">
-        <span class="stat-chip">
-          {{ t('notifications.stat_total') }} <b>{{ stats.total_count }}</b>
-        </span>
-        <span class="stat-chip chip-unread" v-if="stats.unread_count > 0">
-          {{ t('notifications.stat_unread') }} <b>{{ stats.unread_count }}</b>
-        </span>
-        <span class="stat-chip chip-high" v-if="(stats.by_priority?.high || 0) > 0">
-          {{ t('notifications.stat_high_priority') }} <b>{{ stats.by_priority?.high || 0 }}</b>
-        </span>
-        <span class="stat-chip chip-urgent" v-if="(stats.by_priority?.urgent || 0) > 0">
-          {{ t('notifications.stat_urgent') }} <b>{{ stats.by_priority?.urgent || 0 }}</b>
-        </span>
-      </div>
-
       <div class="filters">
         <el-select v-model="filters.type" clearable :placeholder="t('notifications.filter_type')" style="width: 170px">
           <el-option :label="t('notifications.all_types')" value="" />
@@ -80,96 +65,128 @@
         :class="`column-${col.key}`"
       >
         <header class="column-header">
-          <span class="column-dot"></span>
+          <span class="column-dot" aria-hidden="true"></span>
           <span class="column-title">{{ col.label }}</span>
-          <span class="column-count">{{ col.items.length }}</span>
+          <span class="column-count">{{ col.total }}</span>
           <span class="column-unread" v-if="col.unread > 0">{{ col.unread }}</span>
         </header>
 
         <div class="column-body">
-          <div v-if="col.items.length === 0" class="column-empty">
+          <div v-if="col.rows.length === 0" class="column-empty">
             {{ t('notifications.column_empty') }}
           </div>
-          <article
-            v-for="notif in col.items"
-            :key="notif.id"
-            class="notif-card"
-            :class="{ 'is-read': notif.is_read }"
-            @click="handleNotificationClick(notif)"
-          >
-            <div class="card-top">
-              <span class="unread-dot" v-if="!notif.is_read"></span>
-              <span class="card-type">{{ getTypeLabel(notif.type) }}</span>
-              <span class="card-time">{{ formatTime(notif.created_at) }}</span>
-            </div>
 
-            <h4 class="card-title">{{ notif.title }}</h4>
-            <p class="card-message">{{ notif.message }}</p>
+          <template v-for="row in col.rows" :key="row.key">
+            <!-- Read cards fold away under this divider: the columns are a
+                 to-do board, so an acknowledged card leaves the unread queue
+                 instead of sitting in it at reduced opacity -->
+            <button
+              v-if="row.kind === 'read-divider'"
+              type="button"
+              class="read-divider"
+              :aria-expanded="isReadGroupOpen(col.key)"
+              @click="toggleReadGroup(col.key)"
+            >
+              <el-icon
+                class="read-divider-chevron"
+                :class="{ 'is-open': isReadGroupOpen(col.key) }"
+                aria-hidden="true"
+              >
+                <ArrowRight />
+              </el-icon>
+              <span>{{ t('notifications.read_group') }}</span>
+              <span class="read-divider-count">{{ row.count }}</span>
+            </button>
 
-            <div class="card-actions">
-              <el-link
-                v-if="notif.related_id"
-                type="primary"
-                :underline="false"
-                @click.stop="navigateToRelated(notif)"
-              >
-                {{ t('notifications.view_related', { target: getRelatedTypeLabel(notif.related_type) }) }}
-              </el-link>
-              <span class="card-actions-spacer"></span>
-              <el-button
-                v-if="!notif.is_read"
-                size="small"
-                type="primary"
-                link
-                @click.stop="markAsRead(notif.id)"
-              >
-                {{ t('notifications.mark_read') }}
-              </el-button>
-              <el-tooltip :content="t('common.delete')" placement="top">
-                <el-button size="small" type="danger" link @click.stop="deleteNotification(notif.id)">
-                  <el-icon><Delete /></el-icon>
+            <article
+              v-else
+              class="notif-card"
+              :class="{ 'is-read': row.notif.is_read }"
+              @click="handleNotificationClick(row.notif)"
+            >
+              <div class="card-top">
+                <span class="unread-dot" v-if="!row.notif.is_read" aria-hidden="true"></span>
+                <span class="card-type">{{ getTypeLabel(row.notif.type) }}</span>
+                <span class="card-time">{{ formatTime(row.notif.created_at) }}</span>
+              </div>
+
+              <h4 class="card-title">{{ row.notif.title }}</h4>
+              <p class="card-message">{{ row.notif.message }}</p>
+
+              <div class="card-actions">
+                <!-- A real link is what a keyboard can follow; the card itself
+                     stays clickable for the mouse, but is not the only way in -->
+                <router-link
+                  v-if="cardTarget(row.notif)"
+                  :to="cardTarget(row.notif)!"
+                  class="card-link"
+                  @click.stop="markReadOnOpen(row.notif)"
+                >
+                  {{ t('notifications.view_related', { target: getRelatedTypeLabel(row.notif.related_type) }) }}
+                </router-link>
+                <span class="card-actions-spacer"></span>
+                <el-button
+                  v-if="!row.notif.is_read"
+                  size="small"
+                  type="primary"
+                  link
+                  @click.stop="markAsRead(row.notif.id)"
+                >
+                  {{ t('notifications.mark_read') }}
                 </el-button>
-              </el-tooltip>
-            </div>
-          </article>
+                <el-tooltip :content="t('common.delete')" placement="top">
+                  <el-button
+                    size="small"
+                    type="danger"
+                    link
+                    :aria-label="t('common.delete')"
+                    @click.stop="deleteNotification(row.notif.id)"
+                  >
+                    <el-icon><Delete /></el-icon>
+                  </el-button>
+                </el-tooltip>
+              </div>
+            </article>
+          </template>
         </div>
       </section>
     </div>
 
-    <!-- Pagination -->
-    <div class="pagination-section">
-      <el-pagination
-        v-model:current-page="pagination.page"
-        v-model:page-size="pagination.pageSize"
-        :total="pagination.total"
-        :page-sizes="[20, 50, 100]"
-        layout="total, sizes, prev, pager, next"
-        @size-change="handleSizeChange"
-        @current-change="handlePageChange"
-      />
+    <!-- A window, not a page: the board is one queue per priority, so paging it
+         would cut a column in half and claim the rest does not exist -->
+    <div class="board-footer" v-if="total > notifications.length">
+      <span class="board-footer-count">
+        {{ t('notifications.showing', { loaded: notifications.length, total }) }}
+      </span>
+      <el-button size="small" :loading="loading" @click="loadMore">
+        {{ t('notifications.load_more') }}
+      </el-button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Refresh, QuestionFilled, Delete } from '@element-plus/icons-vue'
-import {
-  notificationsApi,
-  type Notification,
-  type NotificationStats,
-} from '@/api/notifications'
+import { Refresh, QuestionFilled, Delete, ArrowRight } from '@element-plus/icons-vue'
+import { notificationsApi, type Notification } from '@/api/notifications'
 
 const router = useRouter()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const loading = ref(false)
 const notifications = ref<Notification[]>([])
-const stats = ref<NotificationStats | null>(null)
-const unreadCount = ref(0)
+const total = ref(0)
+
+// The board is loaded as one window and grown on demand. Paging it by item
+// count would slice a priority column in half and let the board claim that the
+// urgent queue is empty while urgent cards sit on another page.
+const WINDOW_SIZE = 100
+const windowSize = ref(WINDOW_SIZE)
+
+const hasUnread = computed(() => notifications.value.some((n) => !n.is_read))
 
 const filters = ref({
   type: '',
@@ -177,54 +194,79 @@ const filters = ref({
   is_read: undefined as boolean | undefined,
 })
 
-const pagination = ref({
-  page: 1,
-  pageSize: 20,
-  total: 0,
-})
-
-let pollingInterval: number | null = null
-
 // The board reads left to right by severity; a priority filter simply empties
 // the columns it excludes rather than changing the layout
 const PRIORITY_ORDER = ['urgent', 'high', 'normal', 'low'] as const
 
+// A column lists what still needs doing first; acknowledged cards fold away
+// beneath them, one fold per column, closed until asked for
+const expandedRead = ref<Set<string>>(new Set())
+
+type ColumnRow =
+  | { kind: 'notif'; key: string; notif: Notification }
+  | { kind: 'read-divider'; key: string; count: number }
+
+function isReadGroupOpen(priority: string): boolean {
+  // Filtering the page to read notifications would otherwise land on a board
+  // that looks empty, so that filter opens the fold it is asking about
+  return filters.value.is_read === true || expandedRead.value.has(priority)
+}
+
+function toggleReadGroup(priority: string) {
+  const next = new Set(expandedRead.value)
+  if (next.has(priority)) next.delete(priority)
+  else next.add(priority)
+  expandedRead.value = next
+}
+
 const columns = computed(() =>
   PRIORITY_ORDER.map((priority) => {
     const items = notifications.value.filter((n) => n.priority === priority)
+    const unread = items.filter((n) => !n.is_read)
+    const read = items.filter((n) => n.is_read)
+
+    const rows: ColumnRow[] = unread.map((notif) => ({
+      kind: 'notif',
+      key: `notif-${notif.id}`,
+      notif,
+    }))
+
+    if (read.length > 0) {
+      rows.push({ kind: 'read-divider', key: `read-${priority}`, count: read.length })
+      if (isReadGroupOpen(priority)) {
+        rows.push(
+          ...read.map((notif) => ({ kind: 'notif' as const, key: `notif-${notif.id}`, notif })),
+        )
+      }
+    }
+
     return {
       key: priority,
       label: getPriorityLabel(priority),
-      unread: items.filter((n) => !n.is_read).length,
-      items,
+      unread: unread.length,
+      total: items.length,
+      rows,
     }
   }),
 )
 
 onMounted(() => {
   loadNotifications()
-  loadStats()
-  startPolling()
-})
-
-onUnmounted(() => {
-  stopPolling()
 })
 
 async function loadNotifications() {
   loading.value = true
   try {
     const response = await notificationsApi.getNotifications({
-      page: pagination.value.page,
-      page_size: pagination.value.pageSize,
+      page: 1,
+      page_size: windowSize.value,
       notification_type: filters.value.type || undefined,
       priority: filters.value.priority || undefined,
       is_read: filters.value.is_read,
     })
 
     notifications.value = response.items
-    pagination.value.total = response.total
-    unreadCount.value = response.items.filter((n: Notification) => !n.is_read).length
+    total.value = response.total
   } catch (error) {
     ElMessage.error(t('notifications.load_error'))
     console.error('Failed to load notifications:', error)
@@ -233,19 +275,13 @@ async function loadNotifications() {
   }
 }
 
-async function loadStats() {
-  try {
-    stats.value = await notificationsApi.getStats()
-    if (stats.value) {
-      unreadCount.value = stats.value.unread_count
-    }
-  } catch (error) {
-    console.error('Failed to load stats:', error)
-  }
+function loadMore() {
+  windowSize.value += WINDOW_SIZE
+  loadNotifications()
 }
 
 async function applyFilters() {
-  pagination.value.page = 1
+  windowSize.value = WINDOW_SIZE
   await loadNotifications()
 }
 
@@ -255,7 +291,7 @@ function resetFilters() {
     priority: '',
     is_read: undefined,
   }
-  pagination.value.page = 1
+  windowSize.value = WINDOW_SIZE
   loadNotifications()
 }
 
@@ -264,7 +300,6 @@ async function markAsRead(id: number) {
     await notificationsApi.markAsRead(id)
     ElMessage.success(t('notifications.marked_read'))
     await loadNotifications()
-    await loadStats()
   } catch (error) {
     ElMessage.error(t('notifications.mark_read_error'))
     console.error('Failed to mark as read:', error)
@@ -286,7 +321,6 @@ async function markAllAsRead() {
     await notificationsApi.markAllAsRead()
     ElMessage.success(t('notifications.all_marked_read'))
     await loadNotifications()
-    await loadStats()
   } catch (error) {
     if (error !== 'cancel') {
       ElMessage.error(t('notifications.mark_all_error'))
@@ -310,7 +344,6 @@ async function deleteNotification(id: number) {
     await notificationsApi.deleteNotification(id)
     ElMessage.success(t('notifications.deleted'))
     await loadNotifications()
-    await loadStats()
   } catch (error) {
     if (error !== 'cancel') {
       ElMessage.error(t('notifications.delete_error'))
@@ -328,37 +361,40 @@ function handleNotificationClick(notif: Notification) {
   }
 }
 
-function navigateToRelated(notif: Notification) {
-  if (!notif.related_id || !notif.related_type) return
-
-  switch (notif.related_type) {
-    case 'pull_request':
-      // Navigate to reviews list filtered by PR ID with from_notification flag
-      // This ensures archived/scored reviews are visible
-      router.push(`/reviews?pr_id=${notif.related_id}&from_notification=true`)
-      break
-    case 'project':
-      router.push(`/projects/${notif.related_id}`)
-      break
-    case 'delegation':
-      // Delegation notices point at the delegation board, where access can
-      // be extended or revoked
-      router.push('/delegations')
-      break
-    default:
-      ElMessage.info(t('notifications.no_related_link'))
+// The card's own click covers the mouse; the link below is the keyboard path
+// and marks the notification read as it opens, exactly like the card does
+function markReadOnOpen(notif: Notification) {
+  if (!notif.is_read) {
+    markAsRead(notif.id)
   }
 }
 
-function handlePageChange(page: number) {
-  pagination.value.page = page
-  loadNotifications()
+function cardTarget(notif: Notification): string | null {
+  if (!notif.related_id || !notif.related_type) return null
+
+  switch (notif.related_type) {
+    case 'pull_request':
+      // The reviews list filtered by PR ID with from_notification, so archived
+      // or scored reviews stay visible
+      return `/reviews?pr_id=${notif.related_id}&from_notification=true`
+    case 'project':
+      return `/projects/${notif.related_id}`
+    case 'delegation':
+      // Delegation notices point at the delegation board, where access can be
+      // extended or revoked
+      return '/delegations'
+    default:
+      return null
+  }
 }
 
-function handleSizeChange(size: number) {
-  pagination.value.pageSize = size
-  pagination.value.page = 1
-  loadNotifications()
+function navigateToRelated(notif: Notification) {
+  const target = cardTarget(notif)
+  if (!target) {
+    ElMessage.info(t('notifications.no_related_link'))
+    return
+  }
+  router.push(target)
 }
 
 function getPriorityLabel(priority: string): string {
@@ -403,20 +439,9 @@ function formatTime(dateString: string): string {
   if (diffHours < 24) return `${diffHours} ${t('time.hours_ago')}`
   if (diffDays < 7) return `${diffDays} ${t('time.days_ago')}`
 
-  return date.toLocaleDateString()
-}
-
-function startPolling() {
-  pollingInterval = window.setInterval(() => {
-    loadStats()
-  }, 30000) // Poll every 30 seconds
-}
-
-function stopPolling() {
-  if (pollingInterval) {
-    clearInterval(pollingInterval)
-    pollingInterval = null
-  }
+  // Bound to the interface language rather than the browser's, so a Chinese
+  // session does not print American dates
+  return date.toLocaleDateString(locale.value)
 }
 </script>
 
@@ -428,7 +453,7 @@ function stopPolling() {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
 /* ---- Page header ---- */
@@ -460,68 +485,13 @@ function stopPolling() {
   gap: 8px;
 }
 
-/* ---- Toolbar: stats and filters on one row ---- */
+/* ---- Toolbar: filters sit on their own row; counts belong to the columns ---- */
 .toolbar {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-}
-
-.stat-chips {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.stat-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 12px;
-  border-radius: 12px;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-  background: var(--el-fill-color-light);
-  border: 1px solid var(--el-border-color-lighter);
-}
-
-.stat-chip b {
-  font-size: 13px;
-  color: var(--el-text-color-primary);
-}
-
-.stat-chip.chip-unread {
-  background: var(--el-color-danger-light-9);
-  border-color: var(--el-color-danger-light-7);
-  color: var(--el-color-danger);
-}
-
-.stat-chip.chip-unread b {
-  color: var(--el-color-danger);
-}
-
-.stat-chip.chip-high {
-  background: var(--el-color-warning-light-9);
-  border-color: var(--el-color-warning-light-7);
-  color: var(--el-color-warning);
-}
-
-.stat-chip.chip-high b {
-  color: var(--el-color-warning);
-}
-
-.stat-chip.chip-urgent {
-  background: var(--el-color-danger-light-9);
-  border-color: var(--el-color-danger-light-5);
-  color: var(--el-color-danger);
-  font-weight: 600;
-}
-
-.stat-chip.chip-urgent b {
-  color: var(--el-color-danger);
 }
 
 .filters {
@@ -565,11 +535,15 @@ function stopPolling() {
   flex-shrink: 0;
 }
 
+/* Two hues carry meaning here - red "act now", amber "act soon". Normal and low
+   are neutral: blue and green never meant anything on this board, they only made
+   the row of dots look like a legend. */
 .column-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   flex-shrink: 0;
+  background: var(--el-border-color);
 }
 
 .column-urgent .column-dot {
@@ -582,20 +556,13 @@ function stopPolling() {
   box-shadow: 0 0 0 3px var(--el-color-warning-light-8);
 }
 
-.column-normal .column-dot {
-  background: var(--el-color-primary);
-  box-shadow: 0 0 0 3px var(--el-color-primary-light-8);
-}
-
-.column-low .column-dot {
-  background: var(--el-color-success);
-  box-shadow: 0 0 0 3px var(--el-color-success-light-8);
-}
-
+/* The group label, not a heading competing with the cards underneath */
 .column-title {
   font-weight: 600;
-  font-size: 13px;
-  color: var(--el-text-color-primary);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--el-text-color-secondary);
 }
 
 .column-count {
@@ -621,13 +588,14 @@ function stopPolling() {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 10px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-/* the column keeps its slot on the board even when it has nothing to hold */
+/* An empty column says so in one quiet line. The dashed box it used to draw
+   spent a whole column of height announcing that there was nothing to see. */
 .column-empty {
   flex: 1;
   display: flex;
@@ -635,48 +603,86 @@ function stopPolling() {
   justify-content: center;
   padding: 24px 8px;
   font-size: 12px;
+  color: var(--el-text-color-regular);
+}
+
+/* The fold that holds acknowledged cards. It sits below the unread queue and
+   is deliberately quiet: what still needs doing is the board's subject, and a
+   read card is only kept within reach, not kept in the way.
+   Sticky, because with a long queue the fold would otherwise sit below the
+   fold of the scroll area and never be discovered. */
+.read-divider {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 10px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--el-text-color-regular);
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.read-divider:hover {
+  border-color: var(--el-border-color);
+  background: var(--el-fill-color);
+}
+
+.read-divider:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 2px;
+}
+
+.read-divider-chevron {
+  transition: transform 0.15s;
+}
+
+.read-divider-chevron.is-open {
+  transform: rotate(90deg);
+}
+
+.read-divider-count {
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 8px;
   color: var(--el-text-color-secondary);
-  border: 1px dashed var(--el-border-color-light);
-  border-radius: 10px;
+  background: var(--el-fill-color);
 }
 
 /* ---- Card ---- */
 .notif-card {
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
-  border-left: 3px solid var(--el-border-color-light);
-  border-radius: 10px;
-  padding: 10px 12px;
+  border-radius: 8px;
+  padding: 12px;
   cursor: pointer;
-  transition: border-color 0.2s, box-shadow 0.2s;
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
 
+/* Token shadow, not a fixed black: the same hover should read in both themes */
 .notif-card:hover {
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+  border-color: var(--el-border-color);
+  box-shadow: var(--el-box-shadow-light);
 }
 
-.column-urgent .notif-card {
-  border-left-color: var(--el-color-danger);
-}
-
-.column-high .notif-card {
-  border-left-color: var(--el-color-warning);
-}
-
-.column-normal .notif-card {
-  border-left-color: var(--el-color-primary);
-}
-
-.column-low .notif-card {
-  border-left-color: var(--el-color-success);
-}
-
+/* A read card recedes through its surface and its title weight. Fading the whole
+   card with opacity dimmed the very text people need to identify it. */
 .notif-card.is-read {
-  opacity: 0.72;
+  background: var(--el-fill-color-light);
 }
 
 .notif-card.is-read .card-title {
   font-weight: 500;
+  color: var(--el-text-color-regular);
 }
 
 .card-top {
@@ -687,16 +693,16 @@ function stopPolling() {
 }
 
 .unread-dot {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--el-color-danger);
   flex-shrink: 0;
 }
 
 .card-type {
-  font-size: 11px;
-  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  color: var(--el-text-color-regular);
   background: var(--el-fill-color);
   border-radius: 4px;
   padding: 1px 6px;
@@ -704,8 +710,8 @@ function stopPolling() {
 
 .card-time {
   margin-left: auto;
-  font-size: 11px;
-  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  color: var(--el-text-color-regular);
   white-space: nowrap;
 }
 
@@ -741,11 +747,37 @@ function stopPolling() {
   flex: 1;
 }
 
-/* ---- Pagination ---- */
-.pagination-section {
+/* The card's primary action is a real link: it takes focus, shows a pointer and
+   can be opened with Enter, which is what the card's click handler cannot offer */
+.card-link {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--el-color-primary);
+  text-decoration: none;
+  border-radius: 2px;
+}
+
+.card-link:hover {
+  text-decoration: underline;
+}
+
+.card-link:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 2px;
+}
+
+/* ---- Board footer: a window that can grow, not a page that turns ---- */
+.board-footer {
   display: flex;
+  align-items: center;
   justify-content: center;
+  gap: 12px;
   flex-shrink: 0;
+}
+
+.board-footer-count {
+  font-size: 12px;
+  color: var(--el-text-color-regular);
 }
 
 /* ---- Responsive: the four columns fold onto fewer tracks ---- */
@@ -772,6 +804,14 @@ function stopPolling() {
 
   .filters {
     justify-content: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notif-card,
+  .read-divider,
+  .read-divider-chevron {
+    transition: none;
   }
 }
 </style>

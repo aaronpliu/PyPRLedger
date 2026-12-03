@@ -210,6 +210,14 @@
           </template>
         </el-table-column>
 
+        <!-- Severity: what the AI review found, one circle per level it reported -
+             the same badges the review list uses, so the two pages agree. -->
+        <el-table-column :label="t('reviews.severity')" width="110">
+          <template #default="{ row }">
+            <IssueSeverityChips :issues="row.ai_suggestions?.issues" />
+          </template>
+        </el-table-column>
+
         <el-table-column prop="created_date" min-width="170">
           <template #header>
             <button
@@ -403,6 +411,7 @@ import { projectsApi, type ProjectSummary } from '@/api/projects'
 import { projectRegistryApi } from '@/api/projectRegistry'
 import type { AppInfo } from '@/api/projectRegistry'
 import FilterPopover from '@/components/common/FilterPopover.vue'
+import IssueSeverityChips from '@/components/review/IssueSeverityChips.vue'
 import { usePrUrl } from '@/composables/usePrUrl'
 import { useAuthStore } from '@/stores/auth'
 import { useTaskAssignmentNavigationStore } from '@/stores/taskAssignmentNavigation'

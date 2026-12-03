@@ -38,14 +38,22 @@
         <el-card class="info-card" shadow="hover">
           <template #header>
             <div class="card-header" @click="toggleInfoCollapse">
-              <div class="card-title-wrapper">
-                <el-icon 
-                  :class="['collapse-icon', { 'is-collapsed': !isInfoExpanded }]" 
+              <!-- the title is the real toggle: a button keeps the collapse
+                 reachable by keyboard, aria-expanded tells screen readers the
+                 state. stop, or the header's own click would toggle twice -->
+              <button
+                type="button"
+                class="card-title-wrapper"
+                :aria-expanded="isInfoExpanded"
+                @click.stop="toggleInfoCollapse"
+              >
+                <el-icon
+                  :class="['collapse-icon', { 'is-collapsed': !isInfoExpanded }]"
                 >
                   <ArrowDown />
                 </el-icon>
                 <span class="card-title">{{ t('reviews.detail.review_information') }} (#{{ review.pull_request_id }})</span>
-              </div>
+              </button>
               <div class="card-meta-info">
                 <div class="meta-item">
                   <el-icon><UserFilled /></el-icon>
@@ -130,7 +138,7 @@
                 >
                   <el-tag type="info" size="small">
                     {{ review.pull_request_id }}
-                    <el-icon style="margin-left: 4px;"><Link /></el-icon>
+                    <el-icon class="u-ml-4"><Link /></el-icon>
                   </el-tag>
                 </a>
                 <el-tag v-else type="info" size="small">{{ review?.pull_request_id }}</el-tag>
@@ -274,14 +282,19 @@
         <el-card class="scores-card" style="margin-top: 20px; margin-bottom: 40px">
           <template #header>
             <div class="card-header" @click="toggleScoresCollapse">
-              <span class="card-title">
-                <el-icon 
-                  :class="['collapse-icon', { 'is-collapsed': !isScoresExpanded }]" 
+              <button
+                type="button"
+                class="card-title card-title--button"
+                :aria-expanded="isScoresExpanded"
+                @click.stop="toggleScoresCollapse"
+              >
+                <el-icon
+                  :class="['collapse-icon', { 'is-collapsed': !isScoresExpanded }]"
                 >
                   <ArrowDown />
                 </el-icon>
                 {{ t('reviews.detail.scores') }} ({{ scores.length }})
-              </span>
+              </button>
               <div class="card-actions" @click.stop>
                 <!-- Add Score Button - Only show if user has permission -->
                 <template v-if="hasScorePermissionRole">
@@ -1705,6 +1718,31 @@ watch(
   display: flex;
   align-items: center;
   min-width: 0;
+}
+
+/* both header toggles are real buttons now: strip the chrome, keep the look */
+.card-title-wrapper,
+.card-title--button {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.card-title-wrapper:focus-visible,
+.card-title--button:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 2px;
+}
+
+.card-title--button {
+  display: inline-flex;
+  align-items: center;
 }
 
 .card-clickable-area {

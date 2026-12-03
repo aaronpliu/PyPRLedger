@@ -18,10 +18,13 @@ from typing import Any
 import pytest
 
 from src.core.exceptions import DependencyApiException
+import src.services.aggregate_release_note_service as aggregate_module
 from src.schemas.aggregate_release_note import AggregateReleaseNoteRequest
 from src.schemas.release_diff import ReleaseCompareResponse
+from src.schemas.release_note import ReleaseNoteContributor
 from src.services.aggregate_release_note_service import AggregateReleaseNoteService
 from src.services.git_providers import get_git_provider
+from src.services.release_note_llm_service import ReleaseNoteSummary, SummaryOutcome
 
 
 PROJECT_KEY = "PROJ"
@@ -362,3 +365,71 @@ async def test_only_applications_get_a_combined_note(kind: str | None) -> None:
     service = make_service(registry=StubRegistry(kind=kind))
     with pytest.raises(ValueError, match="not registered as an application"):
         await service.build(make_request(), db=None)
+
+
+class StubLlm:
+    """Answers a summary and records the commits it was handed."""
+
+    received_commits: list[dict[str, Any]] = []
+
+    def __init__(self, db) -> None:
+        self.db = db
+
+    async def summarize(self, **kwargs):
+        StubLlm.received_commits = kwargs["commits"]
+        return SummaryOutcome(
+            summary=ReleaseNoteSummary(
+                summary="The release ships the thing.",
+                sections={k: "### ✨ Added" for k in ("c-myapp-v2.0.0", "c-pkgA-repo-1.4.0")},
+            )
+        )
+
+
+class StubCredits:
+    """Stands in for ReleaseNoteService, recording the credit requests."""
+
+    received: list[list[dict[str, Any]]] = []
+
+    def __init__(self, db) -> None:
+        self.db = db
+
+    async def credits_for(self, commits):
+        StubCredits.received.append(commits)
+        return [
+            ReleaseNoteContributor(
+                username="aaron", display_name="Aaron", commit_count=len(commits)
+            )
+        ]
+
+
+@pytest.mark.asyncio
+async def test_summarize_receives_plain_dicts_and_applies_section_hints(monkeypatch) -> None:
+    # the comparison comes back with pydantic commit models; the LLM pass must
+    # see plain dicts (commit.get works), and its section hints must land on the
+    # same dicts the body renders - otherwise the AI pass degrades every time
+    service = make_service()
+    monkeypatch.setattr(aggregate_module, "ReleaseNoteLlmService", StubLlm)
+    note = await service.build(make_request(summarize=True), db=None)
+
+    assert note.summary_source == "llm"
+    assert note.summary_notice is None
+    # both scopes arrived as dicts, carrying their ids the prompt needs
+    assert {c["id"] for c in StubLlm.received_commits} == {"c-myapp-v2.0.0"}
+    # the hint the model suggested is what the rendered body shows
+    assert "### ✨ Added" in note.application_body
+
+
+@pytest.mark.asyncio
+async def test_contributors_cover_the_whole_span(monkeypatch) -> None:
+    # a combined note credits the people behind every commit it carries: the
+    # application's own commits and each compared package's commits alike
+    service = make_service()
+    monkeypatch.setattr(aggregate_module, "ReleaseNoteService", StubCredits)
+    StubCredits.received = []
+    note = await service.build(make_request(), db=None)
+
+    assert len(StubCredits.received) == 1
+    ids = {c["id"] for c in StubCredits.received[0]}
+    assert "c-myapp-v2.0.0" in ids
+    assert "c-pkgA-repo-1.4.0" in ids
+    assert note.contributors[0].commit_count == len(ids)
