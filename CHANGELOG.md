@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [frontend 1.41.0] - 2026-12-03
+
+**Backend Version**: 1.44.0 (unchanged)
+**Frontend Version**: 1.41.0
+
+### Changed
+
+- Notification board: the cross-column pager is gone. The board loads a growing window (100 messages, then "Load more"), so a priority column can no longer look empty while its unread cards sit on another page; the acknowledged fold now sticks to the bottom of its column instead of scrolling out of reach, and the chips that repeated the column counts were removed so there is one place to read "how many". The silent 30-second poll went with them - the board refreshes on action or on the refresh button rather than letting numbers change under the reader
+- Notification cards are operable from the keyboard: the related-item action is a real link, the fold announces whether it is open, and the icon-only buttons carry accessible names. Metadata moved from 11px secondary text (about 2.8:1) to 12px regular (about 5.4:1), and read cards recede through their surface instead of through opacity
+- Notification board colour: four accent hues reduced to two that mean something (red "act now", amber "act soon") and the per-card colour bar removed, since a column already declares its priority; the board's depth now comes from tokens, so the hover reads in dark mode too
+- Sign-in: visible field labels with proper `name`/`autocomplete` attributes, Enter submits, and the fields disable while the request runs; the split layout, its copy and the theme/language switchers were brought onto one spacing and dark-mode footing
+- Admin console: navigation and the remaining admin screens moved into i18n, so the console no longer mixes hardcoded English with translated labels
+
+### Fixed
+
+- Light-theme secondary text measured 3.08:1 on white - below AA for the commit ids, timestamps and hints it carries. The token now reads 5.2:1 while staying quieter than body text
+- Hardcoded colours in the commit table, avatar upload, review detail, releases view and filter builder replaced with Element Plus tokens, so dark mode no longer shows light-only surfaces
+- Score analytics and the app shell: spacing that repeated as inline styles now comes from a small 4px-grid utility set, so it can be adjusted in one place instead of per screen
+
+---
+
 ## [1.44.0] - 2026-12-02
 
 **Backend Version**: 1.44.0
