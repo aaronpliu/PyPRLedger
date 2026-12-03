@@ -183,8 +183,12 @@ const total = ref(0)
 // The board is loaded as one window and grown on demand. Paging it by item
 // count would slice a priority column in half and let the board claim that the
 // urgent queue is empty while urgent cards sit on another page.
-const WINDOW_SIZE = 100
-const windowSize = ref(WINDOW_SIZE)
+//
+// The window grows by asking for one more server page, not by asking for a
+// bigger page: the list endpoint caps page_size at 100, so a growing page_size
+// made "Load more" answer 422 as soon as it passed the first window.
+const PAGE_SIZE = 100
+const loadedPages = ref(1)
 
 const hasUnread = computed(() => notifications.value.some((n) => !n.is_read))
 
@@ -254,19 +258,32 @@ onMounted(() => {
   loadNotifications()
 })
 
-async function loadNotifications() {
-  loading.value = true
-  try {
+async function fetchWindow(pageCount: number) {
+  const items: Notification[] = []
+  let available = 0
+
+  for (let page = 1; page <= pageCount; page += 1) {
     const response = await notificationsApi.getNotifications({
-      page: 1,
-      page_size: windowSize.value,
+      page,
+      page_size: PAGE_SIZE,
       notification_type: filters.value.type || undefined,
       priority: filters.value.priority || undefined,
       is_read: filters.value.is_read,
     })
+    items.push(...response.items)
+    available = response.total
+    if (response.items.length < PAGE_SIZE) break
+  }
 
-    notifications.value = response.items
-    total.value = response.total
+  return { items, total: available }
+}
+
+async function loadNotifications() {
+  loading.value = true
+  try {
+    const { items, total: count } = await fetchWindow(loadedPages.value)
+    notifications.value = items
+    total.value = count
   } catch (error) {
     ElMessage.error(t('notifications.load_error'))
     console.error('Failed to load notifications:', error)
@@ -276,12 +293,12 @@ async function loadNotifications() {
 }
 
 function loadMore() {
-  windowSize.value += WINDOW_SIZE
+  loadedPages.value += 1
   loadNotifications()
 }
 
 async function applyFilters() {
-  windowSize.value = WINDOW_SIZE
+  loadedPages.value = 1
   await loadNotifications()
 }
 
@@ -291,7 +308,7 @@ function resetFilters() {
     priority: '',
     is_read: undefined,
   }
-  windowSize.value = WINDOW_SIZE
+  loadedPages.value = 1
   loadNotifications()
 }
 

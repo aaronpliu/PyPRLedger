@@ -80,14 +80,14 @@ export const notificationsApi = {
    * Get a single notification by ID
    */
   getNotificationById(id: number): Promise<Notification> {
-    return request.get(`/notifications/${id}`)
+    return request.get(`/notifications/items/${id}`)
   },
 
   /**
    * Mark a notification as read
    */
   markAsRead(id: number): Promise<Notification> {
-    return request.post(`/notifications/${id}/read`)
+    return request.post(`/notifications/items/${id}/read`)
   },
 
   /**
@@ -101,7 +101,7 @@ export const notificationsApi = {
    * Delete a notification
    */
   deleteNotification(id: number): Promise<{ message: string }> {
-    return request.delete(`/notifications/${id}`)
+    return request.delete(`/notifications/items/${id}`)
   },
 
   /**

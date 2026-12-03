@@ -134,7 +134,7 @@ async def get_notification_stats(
         )
 
 
-@router.get("/{notification_id}", response_model=NotificationResponse)
+@router.get("/items/{notification_id:int}", response_model=NotificationResponse)
 async def get_notification(
     notification_id: int,
     db: Annotated[AsyncSession, Depends(get_db_session)],
@@ -177,7 +177,7 @@ async def get_notification(
         )
 
 
-@router.post("/{notification_id}/read", response_model=NotificationResponse)
+@router.post("/items/{notification_id:int}/read", response_model=NotificationResponse)
 async def mark_notification_as_read(
     notification_id: int,
     db: Annotated[AsyncSession, Depends(get_db_session)],
@@ -254,7 +254,7 @@ async def mark_all_notifications_as_read(
         )
 
 
-@router.delete("/{notification_id}")
+@router.delete("/items/{notification_id:int}")
 async def delete_notification(
     notification_id: int,
     db: Annotated[AsyncSession, Depends(get_db_session)],
@@ -312,6 +312,10 @@ async def get_notification_preferences(
     Get user's notification preferences
 
     Returns all notification preferences configured for the user.
+
+    Single notifications live under ``/items/{id}``: every sub-path of this
+    router starts with a literal, so no endpoint can capture another one's path
+    whatever order they are declared in.
 
     Args:
         db: Database session

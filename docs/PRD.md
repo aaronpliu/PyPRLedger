@@ -927,10 +927,10 @@ Request: GET /reviews?app_names=member,tv
 | GET | `/` | List for current user | JWT |
 | GET | `/unread-count` | Unread notification count | JWT |
 | GET | `/stats` | Notification statistics | JWT |
-| GET | `/{id}` | Get single notification | JWT |
-| POST | `/{id}/read` | Mark as read | JWT |
+| GET | `/items/{id}` | Get single notification | JWT |
+| POST | `/items/{id}/read` | Mark as read | JWT |
 | POST | `/read-all` | Mark all as read | JWT |
-| DELETE | `/{id}` | Delete notification | JWT |
+| DELETE | `/items/{id}` | Delete notification | JWT |
 | GET | `/preferences` | Get preferences | JWT |
 | PUT | `/preferences/{notification_type}` | Update preferences per type | JWT |
 | POST | `/test` | Send test notification | JWT |

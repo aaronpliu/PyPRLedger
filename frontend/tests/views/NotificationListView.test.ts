@@ -144,11 +144,21 @@ describe('NotificationListView', () => {
     wrapper.unmount()
   })
 
-  it('grows the window instead of turning a page', async () => {
-    const items = Array.from({ length: 100 }, (_, index) =>
+  it('grows the window one server page at a time instead of turning a page', async () => {
+    const all = Array.from({ length: 137 }, (_, index) =>
       notification({ id: index + 1, priority: 'normal', title: `Item ${index + 1}` }),
     )
-    api.getNotifications.mockResolvedValue({ items, total: 137, page: 1, page_size: 100 })
+    // The list endpoint rejects page_size above 100, so a growing page_size used
+    // to turn "Load more" into a 422; the window grows by page instead
+    api.getNotifications.mockImplementation(({ page }: { page: number }) => {
+      const start = (page - 1) * 100
+      return Promise.resolve({
+        items: all.slice(start, start + 100),
+        total: all.length,
+        page,
+        page_size: 100,
+      })
+    })
 
     const wrapper = mountView()
     await flushPromises()
@@ -157,13 +167,20 @@ describe('NotificationListView', () => {
     // to hold all of it, and there is no pager to cut a column in half
     expect(wrapper.text()).toContain('Showing 100 of 137')
     expect(wrapper.find('.el-pagination').exists()).toBe(false)
+    expect(api.getNotifications).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 1, page_size: 100 }),
+    )
 
     await wrapper.find('.board-footer button').trigger('click')
     await flushPromises()
 
     expect(api.getNotifications).toHaveBeenLastCalledWith(
-      expect.objectContaining({ page: 1, page_size: 200 }),
+      expect.objectContaining({ page: 2, page_size: 100 }),
     )
+    expect(api.getNotifications.mock.calls.every(([params]) => params.page_size <= 100)).toBe(true)
+    // The second page is appended to the first, so the board now carries the queue
+    expect(wrapper.findAll('.notif-card')).toHaveLength(137)
+    expect(wrapper.find('.board-footer').exists()).toBe(false)
 
     wrapper.unmount()
   })
