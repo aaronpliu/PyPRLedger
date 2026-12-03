@@ -1331,10 +1331,6 @@
     "status_all": "全部",
     "status_unread": "未讀",
     "status_read": "已讀",
-    "stat_total": "總數",
-    "stat_unread": "未讀",
-    "stat_high_priority": "高優先順序",
-    "stat_urgent": "緊急",
     "badge_new": "新",
     "marked_all_read": "所有通知已標記為已讀",
     "operation_failed": "操作失敗",
@@ -1374,7 +1370,9 @@
     "desc_system_alert": "重要的系統公告和警報",
     "view_related": "查看{target}",
     "column_empty": "暫無訊息",
-    "read_group": "已讀"
+    "read_group": "已讀",
+    "showing": "已顯示 {loaded} / {total}",
+    "load_more": "載入更多"
   },
   "time": {
     "just_now": "剛剛",

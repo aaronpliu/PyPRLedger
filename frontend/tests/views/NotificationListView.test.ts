@@ -8,7 +8,6 @@ import NotificationListView from '@/views/notifications/NotificationListView.vue
 
 const api = vi.hoisted(() => ({
   getNotifications: vi.fn(),
-  getStats: vi.fn(),
   markAsRead: vi.fn(),
   markAllAsRead: vi.fn(),
   deleteNotification: vi.fn(),
@@ -18,7 +17,6 @@ const api = vi.hoisted(() => ({
 vi.mock('@/api/notifications', () => ({
   notificationsApi: {
     getNotifications: api.getNotifications,
-    getStats: api.getStats,
     markAsRead: api.markAsRead,
     markAllAsRead: api.markAllAsRead,
     deleteNotification: api.deleteNotification,
@@ -49,13 +47,21 @@ function list(items: Notification[]) {
   return { items, total: items.length, page: 1, page_size: 20 }
 }
 
-function stats(unread: number, total: number) {
-  return { unread_count: unread, total_count: total, by_priority: {}, by_type: {} }
-}
-
 function mountView() {
   const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: enMessages } })
-  return mount(NotificationListView, { global: { plugins: [ElementPlus, i18n] } })
+  return mount(NotificationListView, {
+    global: {
+      plugins: [ElementPlus, i18n],
+      // vue-router is mocked to a bare useRouter above, so the card's link is
+      // stubbed with the anchor it renders in the app
+      stubs: {
+        'router-link': {
+          props: ['to'],
+          template: '<a class="card-link" :data-to="to"><slot /></a>',
+        },
+      },
+    },
+  })
 }
 
 describe('NotificationListView', () => {
@@ -67,7 +73,6 @@ describe('NotificationListView', () => {
         notification({ id: 3, priority: 'normal', title: 'Worth a look' }),
       ]),
     )
-    api.getStats.mockResolvedValue(stats(2, 3))
 
     const wrapper = mountView()
     await flushPromises()
@@ -101,7 +106,6 @@ describe('NotificationListView', () => {
     api.getNotifications
       .mockResolvedValueOnce(list([unread]))
       .mockResolvedValueOnce(list([{ ...unread, is_read: true }]))
-    api.getStats.mockResolvedValue(stats(0, 1))
     api.markAsRead.mockResolvedValue({ ...unread, is_read: true })
 
     const wrapper = mountView()
@@ -125,7 +129,6 @@ describe('NotificationListView', () => {
     api.getNotifications.mockResolvedValue(
       list([notification({ id: 7, priority: 'low', title: 'Already handled', is_read: true })]),
     )
-    api.getStats.mockResolvedValue(stats(0, 1))
 
     const wrapper = mountView()
     await flushPromises()
@@ -137,6 +140,76 @@ describe('NotificationListView', () => {
 
     await low.find('.read-divider').trigger('click')
     expect(low.findAll('.notif-card')).toHaveLength(1)
+
+    wrapper.unmount()
+  })
+
+  it('grows the window instead of turning a page', async () => {
+    const items = Array.from({ length: 100 }, (_, index) =>
+      notification({ id: index + 1, priority: 'normal', title: `Item ${index + 1}` }),
+    )
+    api.getNotifications.mockResolvedValue({ items, total: 137, page: 1, page_size: 100 })
+
+    const wrapper = mountView()
+    await flushPromises()
+
+    // The board says how much of the queue it is showing rather than pretending
+    // to hold all of it, and there is no pager to cut a column in half
+    expect(wrapper.text()).toContain('Showing 100 of 137')
+    expect(wrapper.find('.el-pagination').exists()).toBe(false)
+
+    await wrapper.find('.board-footer button').trigger('click')
+    await flushPromises()
+
+    expect(api.getNotifications).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 1, page_size: 200 }),
+    )
+
+    wrapper.unmount()
+  })
+
+  it('offers a real link for the related item and marks it read on open', async () => {
+    api.getNotifications.mockResolvedValue(
+      list([
+        notification({
+          id: 9,
+          priority: 'high',
+          related_id: '42',
+          related_type: 'pull_request',
+        }),
+      ]),
+    )
+    api.markAsRead.mockResolvedValue({})
+
+    const wrapper = mountView()
+    await flushPromises()
+
+    const link = wrapper.find('.card-link')
+    expect(link.exists()).toBe(true)
+    expect(link.attributes('data-to')).toBe('/reviews?pr_id=42&from_notification=true')
+
+    api.getNotifications.mockResolvedValue(list([]))
+    await link.trigger('click')
+    await flushPromises()
+
+    expect(api.markAsRead).toHaveBeenCalledWith(9)
+
+    wrapper.unmount()
+  })
+
+  it('tells assistive tech whether the read fold is open', async () => {
+    api.getNotifications.mockResolvedValue(
+      list([notification({ id: 11, priority: 'high', is_read: true })]),
+    )
+
+    const wrapper = mountView()
+    await flushPromises()
+
+    const fold = wrapper.find('.read-divider')
+    expect(fold.attributes('aria-expanded')).toBe('false')
+
+    await fold.trigger('click')
+    expect(wrapper.find('.read-divider').attributes('aria-expanded')).toBe('true')
 
     wrapper.unmount()
   })

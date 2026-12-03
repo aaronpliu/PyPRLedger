@@ -1331,10 +1331,6 @@
     "status_all": "All",
     "status_unread": "Unread",
     "status_read": "Read",
-    "stat_total": "Total",
-    "stat_unread": "Unread",
-    "stat_high_priority": "High Priority",
-    "stat_urgent": "Urgent",
     "badge_new": "New",
     "marked_all_read": "All notifications marked as read",
     "operation_failed": "Operation failed",
@@ -1374,7 +1370,9 @@
     "desc_system_alert": "Important system-wide announcements and alerts",
     "view_related": "View {target}",
     "column_empty": "Nothing here",
-    "read_group": "Read"
+    "read_group": "Read",
+    "showing": "Showing {loaded} of {total}",
+    "load_more": "Load more"
   },
   "time": {
     "just_now": "Just now",
