@@ -41,6 +41,7 @@ Two structural obstacles confirm the need for a layer:
 
 ## Impact
 
+- **Related change**: `add-email-api-provider` adds the environment-driven SMTP-first / HTTP API email provider layer that this gateway can reuse when it lands. It does not replace the durable outbox or connector registry planned here.
 - **Models / migration**: new `notification_endpoint`, `notification_template`, `notification_subscription`, `notification_delivery`; `notification.channel` `ENUM` → `VARCHAR(32)`; `notification_preference` gains a per-channel dimension (the three fixed booleans no longer describe a set of channels).
 - **Services**: new package `src/services/notification/` (dispatcher, outbox worker, recipients, rendering, connectors). `NotificationService` keeps its role as the in-app writer and becomes one connector's sink.
 - **Call sites**: `auto_assign_service.py` and `multi_reviewer_service.py` switch to `notify(event)`; behaviour for in-app recipients is unchanged.
