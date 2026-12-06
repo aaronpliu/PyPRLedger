@@ -17,6 +17,8 @@ service does with a valid call is covered by test_notification_service.py.
 
 from __future__ import annotations
 
+from datetime import datetime
+
 import pytest
 from httpx import AsyncClient
 
@@ -25,7 +27,11 @@ from src.core.database import get_db_session
 from src.core.permissions import get_current_user_with_token
 from src.main import app
 from src.models.auth_user import AuthUser
-from src.schemas.notification import NotificationListResponse
+from src.schemas.notification import (
+    NotificationCreate,
+    NotificationListResponse,
+    NotificationResponse,
+)
 
 
 NOTIFICATIONS_URL = "/api/v1/notifications"
@@ -36,6 +42,25 @@ class _RecordingService:
         self.preferences_calls: list[str] = []
         self.lookup_calls: list[int] = []
         self.list_page_sizes: list[int] = []
+        self.created_notifications: list[NotificationCreate] = []
+
+    async def create_notification(self, db, notification_data: NotificationCreate):
+        self.created_notifications.append(notification_data)
+        return NotificationResponse(
+            id=1,
+            user_id=notification_data.user_id,
+            type=notification_data.type,
+            title=notification_data.title,
+            message=notification_data.message,
+            related_id=notification_data.related_id,
+            related_type=notification_data.related_type,
+            priority=notification_data.priority,
+            channel=notification_data.channel,
+            is_read=False,
+            created_at=datetime.now(),
+            expires_at=None,
+            read_at=None,
+        )
 
     async def get_preferences(self, db, user_id: str):
         self.preferences_calls.append(user_id)
@@ -124,3 +149,15 @@ async def test_list_page_size_stays_capped_at_a_hundred(notifications_client):
     assert service.list_page_sizes == [100]
     assert rejected.status_code == 422
     assert rejected.json()["detail"]["errors"][0]["field"] == "query.page_size"
+
+
+async def test_test_notification_honors_requested_channel(notifications_client):
+    client, service = notifications_client
+
+    response = await client.post(
+        f"{NOTIFICATIONS_URL}/test",
+        json={"channel": "email", "title": "Test email"},
+    )
+
+    assert response.status_code == 200, response.text
+    assert service.created_notifications[0].channel == "email"

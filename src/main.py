@@ -96,10 +96,10 @@ async def delegation_status_cleanup_task():
 
 
 async def pat_cleanup_task():
-    """Background task to periodically delete expired personal access tokens.
+    """Background task for personal access token maintenance.
 
-    Removes tokens whose expiration date passed more than 30 days ago so the
-    personal_access_token table does not grow unboundedly. Runs every 1 hour.
+    Sends one expiry warning for tokens expiring within 7 days, then removes
+    tokens whose expiration date passed more than 30 days ago. Runs hourly.
     """
     cleanup_interval = 3600  # 1 hour
 
@@ -107,6 +107,10 @@ async def pat_cleanup_task():
         try:
             async with get_db_context() as db:
                 pat_service = PATService(db)
+                warned = await pat_service.notify_expiring_tokens()
+                if warned > 0:
+                    logger.info(f"Sent {warned} personal access token expiry warnings")
+
                 deleted = await pat_service.cleanup_expired_tokens(older_than_days=30)
                 if deleted > 0:
                     logger.info(f"Cleaned up {deleted} expired personal access tokens")

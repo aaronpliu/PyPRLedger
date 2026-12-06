@@ -1003,7 +1003,7 @@ class RBACService:
                             related_id=str(assignment.id),
                             related_type="delegation",
                             priority=priority,
-                            channel="in_app",
+                            channel="email",
                         ),
                     )
                     created += 1

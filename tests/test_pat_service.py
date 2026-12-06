@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.models.auth_user import AuthUser
+from src.models.notification import Notification
 from src.models.personal_access_token import PersonalAccessToken
+from src.models.user import User
 from src.services.pat_service import PATService
 from src.utils.timezone import get_current_time
 
@@ -118,3 +122,39 @@ async def test_validate_handles_naive_expires_at(db_session: AsyncSession) -> No
     assert await service.validate_token(valid_raw) is not None
     # naive expiry in the past: reported as expired, no TypeError
     assert await service.validate_token(expired_raw) is None
+
+
+async def test_notify_expiring_tokens_is_idempotent(db_session: AsyncSession) -> None:
+    now = get_current_time()
+    db_session.add(
+        AuthUser(
+            id=1,
+            username="pat_user",
+            email="pat_user@example.com",
+            password_hash="hash",
+        )
+    )
+    db_session.add(
+        User(
+            user_id=1,
+            username="pat_user",
+            display_name="PAT User",
+            email_address="pat_user@example.com",
+        )
+    )
+    await db_session.flush()
+    await _add_token(db_session, "expiring-soon", now + timedelta(days=3))
+
+    service = PATService(db_session)
+    assert await service.notify_expiring_tokens() == 1
+    await asyncio.sleep(0)
+
+    notifications = (
+        (await db_session.execute(select(Notification).where(Notification.type == "pat_expiry")))
+        .scalars()
+        .all()
+    )
+    assert len(notifications) == 1
+    assert notifications[0].channel == "email"
+
+    assert await service.notify_expiring_tokens() == 0

@@ -3,10 +3,14 @@
     <el-card>
       <template #header>
         <div class="card-header">
-          <h2>{{ t('notifications.preferences_title') }}</h2>
-          <el-button type="primary" @click="saveAllPreferences" :loading="saving">
-            {{ t('common.save') }}
-          </el-button>
+          <div class="header-actions">
+            <el-button @click="sendTestEmail" :loading="testingEmail">
+              {{ t('notifications.send_test_email') }}
+            </el-button>
+            <el-button type="primary" @click="saveAllPreferences" :loading="saving">
+              {{ t('common.save') }}
+            </el-button>
+          </div>
         </div>
       </template>
 
@@ -45,15 +49,7 @@
                   v-model="pref.email_enabled"
                   :active-text="t('common.enabled')"
                   :inactive-text="t('common.disabled')"
-                  :disabled="!smtpConfigured"
                 />
-                <el-tooltip
-                  v-if="!smtpConfigured"
-                  :content="t('notifications.smtp_not_configured')"
-                  placement="top"
-                >
-                  <el-icon class="info-icon"><InfoFilled /></el-icon>
-                </el-tooltip>
               </el-form-item>
 
               <el-form-item :label="t('notifications.channel_slack')">
@@ -106,8 +102,9 @@ const { t } = useI18n()
 
 const loading = ref(false)
 const saving = ref(false)
+const testingEmail = ref(false)
 const preferences = ref<NotificationPreference[]>([])
-const smtpConfigured = ref(false)
+const smtpConfigured = ref(true)
 const slackConfigured = ref(false)
 
 onMounted(() => {
@@ -128,12 +125,27 @@ async function loadPreferences() {
 }
 
 async function checkIntegrations() {
-  // Check if SMTP is configured (would come from backend config endpoint)
-  // For now, we'll assume it's not configured
-  smtpConfigured.value = false
-  
-  // Check if Slack is configured
+  smtpConfigured.value = true
   slackConfigured.value = false
+}
+
+async function sendTestEmail() {
+  testingEmail.value = true
+  try {
+    await notificationsApi.sendTestNotification({
+      type: 'test_email',
+      title: t('notifications.test_email_title'),
+      message: t('notifications.test_email_message'),
+      priority: 'normal',
+      channel: 'email',
+    })
+    ElMessage.success(t('notifications.test_email_sent'))
+  } catch (error) {
+    ElMessage.error(t('notifications.test_email_error'))
+    console.error('Failed to send test email:', error)
+  } finally {
+    testingEmail.value = false
+  }
 }
 
 async function saveAllPreferences() {
@@ -172,6 +184,7 @@ function getNotificationTypeLabel(type: string): string {
     review_assigned: t('notifications.type_review_assigned'),
     review_completed: t('notifications.type_review_completed'),
     delegation_expiry: t('notifications.type_delegation_expiry'),
+    pat_expiry: t('notifications.type_pat_expiry'),
     system_alert: t('notifications.type_system_alert'),
   }
   return labels[type] || type
@@ -182,6 +195,7 @@ function getNotificationTypeDescription(type: string): string {
     review_assigned: t('notifications.desc_review_assigned'),
     review_completed: t('notifications.desc_review_completed'),
     delegation_expiry: t('notifications.desc_delegation_expiry'),
+    pat_expiry: t('notifications.desc_pat_expiry'),
     system_alert: t('notifications.desc_system_alert'),
   }
   return descriptions[type] || ''
@@ -204,6 +218,11 @@ function getNotificationTypeDescription(type: string): string {
 .card-header h2 {
   margin: 0;
   font-size: 20px;
+}
+
+.header-actions {
+  display: flex;
+  gap: 8px;
 }
 
 .preferences-list {

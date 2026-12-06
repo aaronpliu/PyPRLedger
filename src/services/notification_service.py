@@ -51,11 +51,28 @@ class NotificationService:
         await self._check_rate_limit(notification_data.user_id)
 
         email_recipient: str | None = None
+        email_allowed = True
         if notification_data.channel == "email":
-            result = await db.execute(
-                select(User.email_address).where(User.username == notification_data.user_id)
-            )
-            email_recipient = result.scalar_one_or_none()
+            try:
+                preference = await self.get_preference(
+                    db, notification_data.user_id, notification_data.type
+                )
+                if preference and (not preference.channel_enabled or not preference.email_enabled):
+                    email_allowed = False
+            except Exception as e:
+                logger.warning(
+                    "Email preference lookup failed; allowing delivery",
+                    extra={
+                        "user": notification_data.user_id,
+                        "type": notification_data.type,
+                        "error": str(e)[:200],
+                    },
+                )
+            if email_allowed:
+                result = await db.execute(
+                    select(User.email_address).where(User.username == notification_data.user_id)
+                )
+                email_recipient = result.scalar_one_or_none()
 
         # Calculate expiration date
         expires_at = datetime.now() + timedelta(days=settings.NOTIFICATION_RETENTION_DAYS)
@@ -97,9 +114,16 @@ class NotificationService:
         )
 
         if notification_data.channel == "email":
-            if email_recipient:
+            if not email_allowed:
+                self.metrics.increment_email_skipped()
+                logger.info(
+                    "Email notification skipped by preference",
+                    extra={"user": notification_data.user_id, "type": notification_data.type},
+                )
+            elif email_recipient:
                 self._schedule_email(notification_data.model_copy(deep=True), email_recipient)
             else:
+                self.metrics.increment_email_skipped()
                 logger.warning(
                     "Email notification skipped: user has no email address",
                     extra={"user": notification_data.user_id, "type": notification_data.type},

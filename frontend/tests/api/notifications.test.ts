@@ -32,7 +32,7 @@ describe('notifications api paths', () => {
     notificationsApi.getStats()
     notificationsApi.markAllAsRead()
     notificationsApi.getPreferences()
-    notificationsApi.sendTestNotification({ title: 'hello' })
+    notificationsApi.sendTestNotification({ title: 'hello', channel: 'email' })
 
     expect(vi.mocked(request.get).mock.calls.map(([url]) => url)).toEqual([
       '/notifications/',
@@ -44,6 +44,10 @@ describe('notifications api paths', () => {
       '/notifications/read-all',
       '/notifications/test',
     ])
+    expect(vi.mocked(request.post).mock.calls[1][1]).toEqual({
+      title: 'hello',
+      channel: 'email',
+    })
   })
 
   it('addresses a single notification through the items segment', () => {

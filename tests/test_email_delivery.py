@@ -9,8 +9,14 @@ from prometheus_client import CollectorRegistry
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.config import settings
+from src.models.notification import NotificationPreference
 from src.models.user import User
-from src.schemas.notification import NotificationCreate
+from src.schemas.notification import (
+    NotificationCreate,
+)
+from src.schemas.notification import (
+    TestNotificationRequest as NotificationRequestSchema,
+)
 from src.services.email.api_provider import HttpEmailApiProvider
 from src.services.email.base import EmailDeliveryError
 from src.services.email.factory import get_email_provider
@@ -214,3 +220,54 @@ async def test_email_notification_failure_does_not_break_creation(
         await asyncio.gather(*service._email_tasks)
 
     assert result.user_id == "email_fail"
+
+
+def test_test_notification_request_accepts_email_channel() -> None:
+    request = NotificationRequestSchema(channel="email")
+
+    assert request.channel == "email"
+
+
+@pytest.mark.asyncio
+async def test_email_notification_respects_user_preference(
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db_session.add(
+        User(
+            user_id=3,
+            username="no_email",
+            display_name="No Email",
+            email_address="no_email@x.com",
+        )
+    )
+    db_session.add(
+        NotificationPreference(
+            user_id="no_email",
+            notification_type="review_assigned",
+            channel_enabled=True,
+            email_enabled=False,
+        )
+    )
+    await db_session.flush()
+
+    service = NotificationService(metrics=MetricsCollector(registry=CollectorRegistry()))
+    send = AsyncMock()
+    monkeypatch.setattr(service.email_service, "send", send)
+
+    result = await service.create_notification(
+        db_session,
+        NotificationCreate(
+            user_id="no_email",
+            type="review_assigned",
+            title="Review assigned",
+            message="PR #3 is waiting",
+            channel="email",
+        ),
+    )
+
+    if service._email_tasks:
+        await asyncio.gather(*service._email_tasks)
+
+    assert result.channel == "email"
+    send.assert_not_awaited()

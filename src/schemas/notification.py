@@ -110,3 +110,8 @@ class TestNotificationRequest(BaseModel):
     title: str = Field(default="Test Notification", description="Test notification title")
     message: str = Field(default="This is a test notification", description="Test message")
     priority: str = Field(default="normal", description="Test notification priority")
+    channel: str = Field(
+        default="in_app",
+        pattern="^(in_app|email|slack)$",
+        description="Test notification delivery channel",
+    )

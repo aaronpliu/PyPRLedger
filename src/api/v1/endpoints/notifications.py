@@ -408,7 +408,7 @@ async def send_test_notification(
             title=request.title,
             message=request.message,
             priority=request.priority,
-            channel="in_app",
+            channel=request.channel,
         )
 
         return await service.create_notification(db=db, notification_data=notification_data)

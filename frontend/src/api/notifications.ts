@@ -129,6 +129,7 @@ export const notificationsApi = {
     title?: string
     message?: string
     priority?: string
+    channel?: 'in_app' | 'email' | 'slack'
   }): Promise<Notification> {
     return request.post('/notifications/test', data)
   },
