@@ -261,6 +261,27 @@ class MetricsCollector:
             registry=self.registry,
         )
 
+        self.email_send_total = Counter(
+            "email_send_total",
+            "Total number of outbound email delivery attempts",
+            ["provider", "status"],
+            registry=self.registry,
+        )
+
+        self.email_send_latency_seconds = Histogram(
+            "email_send_latency_seconds",
+            "Time spent delivering an outbound email",
+            ["provider"],
+            buckets=[0.05, 0.1, 0.5, 1, 2, 5, 10, 30],
+            registry=self.registry,
+        )
+
+        self.email_send_skipped_total = Counter(
+            "email_send_skipped_total",
+            "Total number of outbound emails skipped because no provider is configured",
+            registry=self.registry,
+        )
+
         # SSE metrics
         self.sse_connections_total = Counter(
             "sse_connections_total",
@@ -662,6 +683,15 @@ class MetricsCollector:
     def increment_notification_deleted(self) -> None:
         """Increment notification deleted counter"""
         self.notification_deleted_total.inc()
+
+    def increment_email_send(self, provider: str, status: str) -> None:
+        self.email_send_total.labels(provider=provider, status=status).inc()
+
+    def observe_email_latency(self, provider: str, seconds: float) -> None:
+        self.email_send_latency_seconds.labels(provider=provider).observe(seconds)
+
+    def increment_email_skipped(self) -> None:
+        self.email_send_skipped_total.inc()
 
     def get_metrics(self) -> str:
         """

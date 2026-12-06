@@ -8,7 +8,7 @@ This guide explains how to configure the notification system and email delivery 
 
 The notification system supports multiple delivery channels:
 - ✅ **In-App Notifications** (default, always enabled)
-- 📧 **Email Notifications** (requires SMTP configuration)
+- 📧 **Email Notifications** (SMTP first, otherwise an internal HTTP email API)
 - 💬 **Slack Notifications** (requires webhook configuration)
 
 ---
@@ -58,7 +58,10 @@ EMAIL_FROM_NAME=PyPRLedger Notifications
 # Security Settings
 SMTP_USE_TLS=True                 # Use TLS encryption (recommended)
 SMTP_USE_SSL=False                # Use SSL instead of TLS (alternative)
+EMAIL_TIMEOUT_SECONDS=10           # SMTP send timeout
 ```
+
+SMTP takes priority. When `SMTP_HOST` and `EMAIL_FROM` are both set, the HTTP API below is ignored.
 
 #### **Common SMTP Providers**
 
@@ -144,50 +147,66 @@ SLACK_ENABLED=True
 
 ---
 
+### **3. HTTP Email API Configuration**
+
+When SMTP is not configured, PyPRLedger can send email through an internal third-party API. Configure:
+
+```bash
+EMAIL_API_URL=https://mail-gateway.internal/generic/email
+EMAIL_API_TOKEN=optional-bearer-token
+EMAIL_API_MAIL_FROM=no_reply@x.com
+EMAIL_API_TIMEOUT_SECONDS=10
+EMAIL_API_VERIFY_TLS=True
+EMAIL_API_REQUESTED_BY=PyPRLedger
+```
+
+The backend posts this JSON payload:
+
+```json
+{
+  "recipientList": "a@x.com,b@y.com",
+  "mailFrom": "no_reply@x.com",
+  "subject": "xxx report",
+  "mailBody": "<base64 of report HTML>",
+  "rawMailBodyFormat": 1,
+  "isMailBodyHtml": true,
+  "Base64Attachments": [],
+  "requestedBy": "PyPRLedger"
+}
+```
+
+If `EMAIL_API_MAIL_FROM` is empty, `EMAIL_FROM` is used. Redirects are not followed, TLS verification is on by default, and failed SMTP delivery does not fall back to the API.
+
+---
+
 ## 🔧 Testing Configuration
 
 ### **Test Email Delivery**
 
-Once SMTP is configured, test it:
+Use the application's own provider selection, so the result reflects the SMTP-first / API-second rule:
 
-```python
-# Create a test script: scripts/test_email.py
-import asyncio
-import aiosmtplib
-from src.core.config import settings
-
-
-async def test_smtp():
-    """Test SMTP connection"""
-    try:
-        message = f"""\
-Subject: Test Email from PyPRLedger
-From: {settings.EMAIL_FROM}
-To: test@example.com
-
-This is a test email from PyPRLedger notification system.
-If you receive this, SMTP is configured correctly!
-"""
-
-        await aiosmtplib.send(
-            message,
-            hostname=settings.SMTP_HOST,
-            port=settings.SMTP_PORT,
-            username=settings.SMTP_USERNAME,
-            password=settings.SMTP_PASSWORD,
-            start_tls=settings.SMTP_USE_TLS,
-        )
-        print("✅ Email sent successfully!")
-    except Exception as e:
-        print(f"❌ Failed to send email: {e}")
-
-
-asyncio.run(test_smtp())
-```
-
-Run with:
 ```bash
-uv run python scripts/test_email.py
+uv run python - <<'PY'
+import asyncio
+
+from src.services.email.models import EmailMessage
+from src.services.email.service import EmailService
+
+
+async def main():
+    result = await EmailService().send(
+        EmailMessage(
+            recipients=["test@example.com"],
+            subject="Test Email from PyPRLedger",
+            html_body="<p>SMTP or API configuration is working.</p>",
+            text_body="SMTP or API configuration is working.",
+        )
+    )
+    print(result)
+
+
+asyncio.run(main())
+PY
 ```
 
 ### **Test Slack Webhook**
@@ -207,25 +226,24 @@ If successful, you'll see the message in your Slack channel.
 | Feature | Status | Notes |
 |---------|--------|-------|
 | In-App Notifications | ✅ Working | Default, no config needed |
-| Email Notifications | ⏳ Ready | Requires SMTP config |
+| Email Notifications | ✅ Working | SMTP first, otherwise configured HTTP API |
 | Slack Notifications | ⏳ Ready | Requires webhook config |
 | Daily Digest | ⏳ Planned | Future enhancement |
 | Browser Push | ⏳ Planned | Future enhancement |
 
 ---
 
-## 🚀 Enabling Email/Slack Notifications
+## 🚀 Enabling Email Notifications
 
-Currently, the system only sends **in-app notifications**. To enable email/Slack:
+Email notifications are sent when a notification is created with `channel="email"`. Delivery uses this order:
 
-1. **Configure SMTP/Slack** in `.env` (as shown above)
-2. **Update notification service** to check preferences and send via configured channels
-3. **Restart backend server**:
-   ```bash
-   uv run uvicorn src.main:app --reload
-   ```
+1. SMTP when `SMTP_HOST` and `EMAIL_FROM` are both set.
+2. HTTP API when SMTP is not configured and `EMAIL_API_URL` is set.
+3. No outbound delivery when neither is configured; a warning is logged.
 
-**Note**: The notification preference system is already in place. Users can configure their preferences at `/notifications/preferences` once email/Slack integration is fully implemented.
+Email delivery runs in a background task, so a slow or unreachable provider never blocks the request that created the notification. The in-app notification is still written first.
+
+**Note**: Failed SMTP delivery does not automatically retry through the HTTP API. Configure only the intended production path, or both with the understanding that SMTP has priority.
 
 ---
 

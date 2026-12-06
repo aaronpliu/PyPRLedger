@@ -39,6 +39,7 @@ classifiers = [
 ]
 dependencies = [
     "aiomysql>=0.3.2",
+    "aiosmtplib>=4.0.0",
     "cryptography>=44.0.0",
     "bcrypt>=5.0.0",
     "alembic>=1.18.4",

@@ -1,0 +1,216 @@
+import asyncio
+import base64
+import json
+from unittest.mock import AsyncMock
+
+import httpx
+import pytest
+from prometheus_client import CollectorRegistry
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.core.config import settings
+from src.models.user import User
+from src.schemas.notification import NotificationCreate
+from src.services.email.api_provider import HttpEmailApiProvider
+from src.services.email.base import EmailDeliveryError
+from src.services.email.factory import get_email_provider
+from src.services.email.models import EmailAttachment, EmailMessage
+from src.services.email.service import EmailService
+from src.services.email.smtp_provider import SmtpEmailProvider
+from src.services.notification_service import NotificationService
+from src.utils.metrics import MetricsCollector
+
+
+def test_smtp_takes_priority(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "SMTP_HOST", "smtp.internal")
+    monkeypatch.setattr(settings, "EMAIL_FROM", "no-reply@x.com")
+    monkeypatch.setattr(settings, "EMAIL_API_URL", "https://mail.internal/generic/email")
+
+    assert isinstance(get_email_provider(), SmtpEmailProvider)
+
+
+def test_api_selected_without_smtp(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "SMTP_HOST", None)
+    monkeypatch.setattr(settings, "EMAIL_FROM", None)
+    monkeypatch.setattr(settings, "EMAIL_API_URL", "https://mail.internal/generic/email")
+
+    assert isinstance(get_email_provider(), HttpEmailApiProvider)
+
+
+def test_no_provider_configured(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "SMTP_HOST", None)
+    monkeypatch.setattr(settings, "EMAIL_FROM", None)
+    monkeypatch.setattr(settings, "EMAIL_API_URL", None)
+
+    assert get_email_provider() is None
+
+
+@pytest.mark.asyncio
+async def test_api_provider_posts_expected_payload(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "EMAIL_API_URL", "https://mail.internal/generic/email")
+    monkeypatch.setattr(settings, "EMAIL_API_TOKEN", "secret-token")
+    monkeypatch.setattr(settings, "EMAIL_API_MAIL_FROM", "sender@x.com")
+    monkeypatch.setattr(settings, "EMAIL_API_REQUESTED_BY", "PyPRLedger")
+
+    captured: dict = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["headers"] = dict(request.headers)
+        captured["json"] = json.loads(request.content)
+        return httpx.Response(200, json={"ok": True})
+
+    transport = httpx.MockTransport(handler)
+    async with httpx.AsyncClient(transport=transport) as client:
+        provider = HttpEmailApiProvider(client)
+        result = await provider.send(
+            EmailMessage(
+                recipients=["a@x.com", "b@y.com"],
+                subject="xxx report",
+                html_body="<h1>report</h1>",
+                attachments=[EmailAttachment(filename="report.html", content="YWJj")],
+            )
+        )
+
+    assert result.status == "sent"
+    assert captured["headers"]["authorization"] == "Bearer secret-token"
+    assert captured["json"] == {
+        "recipientList": "a@x.com,b@y.com",
+        "mailFrom": "sender@x.com",
+        "subject": "xxx report",
+        "mailBody": base64.b64encode(b"<h1>report</h1>").decode(),
+        "rawMailBodyFormat": 1,
+        "isMailBodyHtml": True,
+        "Base64Attachments": [{"filename": "report.html", "content": "YWJj"}],
+        "requestedBy": "PyPRLedger",
+    }
+
+
+@pytest.mark.asyncio
+async def test_api_provider_retries_server_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "EMAIL_API_URL", "https://mail.internal/generic/email")
+    monkeypatch.setattr("src.services.email.api_provider.RETRY_BACKOFF_SECONDS", 0)
+
+    attempts = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            return httpx.Response(503)
+        return httpx.Response(200)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        result = await HttpEmailApiProvider(client).send(
+            EmailMessage(recipients=["a@x.com"], subject="s", html_body="<p>b</p>")
+        )
+
+    assert result.status == "sent"
+    assert attempts == 2
+
+
+@pytest.mark.asyncio
+async def test_api_provider_does_not_retry_client_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "EMAIL_API_URL", "https://mail.internal/generic/email")
+    monkeypatch.setattr("src.services.email.api_provider.RETRY_BACKOFF_SECONDS", 0)
+
+    attempts = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        return httpx.Response(400)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(EmailDeliveryError):
+            await HttpEmailApiProvider(client).send(
+                EmailMessage(recipients=["a@x.com"], subject="s", html_body="<p>b</p>")
+            )
+
+    assert attempts == 1
+
+
+@pytest.mark.asyncio
+async def test_email_service_skips_without_provider(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("src.services.email.service.get_email_provider", lambda: None)
+    service = EmailService(metrics=MetricsCollector(registry=CollectorRegistry()))
+
+    result = await service.send(
+        EmailMessage(recipients=["a@x.com"], subject="s", html_body="<p>b</p>")
+    )
+
+    assert result.status == "skipped"
+
+
+@pytest.mark.asyncio
+async def test_email_notification_uses_user_address_and_does_not_raise(
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db_session.add(
+        User(
+            user_id=1,
+            username="email_user",
+            display_name="Email User",
+            email_address="email_user@x.com",
+        )
+    )
+    await db_session.flush()
+
+    service = NotificationService(metrics=MetricsCollector(registry=CollectorRegistry()))
+    send = AsyncMock()
+    monkeypatch.setattr(service.email_service, "send", send)
+
+    result = await service.create_notification(
+        db_session,
+        NotificationCreate(
+            user_id="email_user",
+            type="review_assigned",
+            title="Review assigned",
+            message="PR #1 is waiting",
+            channel="email",
+        ),
+    )
+
+    if service._email_tasks:
+        await asyncio.gather(*service._email_tasks)
+
+    assert result.channel == "email"
+    send.assert_awaited_once()
+    message = send.await_args.args[0]
+    assert message.recipients == ["email_user@x.com"]
+
+
+@pytest.mark.asyncio
+async def test_email_notification_failure_does_not_break_creation(
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db_session.add(
+        User(
+            user_id=2,
+            username="email_fail",
+            display_name="Email Fail",
+            email_address="email_fail@x.com",
+        )
+    )
+    await db_session.flush()
+
+    service = NotificationService(metrics=MetricsCollector(registry=CollectorRegistry()))
+    send = AsyncMock(side_effect=RuntimeError("boom"))
+    monkeypatch.setattr(service.email_service, "send", send)
+
+    result = await service.create_notification(
+        db_session,
+        NotificationCreate(
+            user_id="email_fail",
+            type="review_assigned",
+            title="Review assigned",
+            message="PR #2 is waiting",
+            channel="email",
+        ),
+    )
+
+    if service._email_tasks:
+        await asyncio.gather(*service._email_tasks)
+
+    assert result.user_id == "email_fail"

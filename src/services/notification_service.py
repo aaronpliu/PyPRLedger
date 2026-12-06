@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from datetime import datetime, timedelta
+from html import escape
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.config import settings
 from src.models.notification import Notification, NotificationPreference
+from src.models.user import User
 from src.schemas.notification import (
     NotificationCreate,
     NotificationListResponse,
@@ -18,6 +21,8 @@ from src.schemas.notification import (
     NotificationResponse,
     NotificationStats,
 )
+from src.services.email.models import EmailMessage
+from src.services.email.service import EmailService
 from src.services.sse_broker import NOTIFICATION_CHANNEL
 from src.utils import metrics as metrics_module
 from src.utils.metrics import MetricsCollector
@@ -33,6 +38,8 @@ class NotificationService:
     def __init__(self, metrics: MetricsCollector | None = None):
         self.metrics = metrics or metrics_module.metrics
         self.redis_client = get_redis_client()
+        self.email_service = EmailService(metrics=self.metrics)
+        self._email_tasks: set[asyncio.Task[None]] = set()
 
     async def create_notification(
         self,
@@ -42,6 +49,13 @@ class NotificationService:
         """Create a new notification for a user"""
         # Check rate limit
         await self._check_rate_limit(notification_data.user_id)
+
+        email_recipient: str | None = None
+        if notification_data.channel == "email":
+            result = await db.execute(
+                select(User.email_address).where(User.username == notification_data.user_id)
+            )
+            email_recipient = result.scalar_one_or_none()
 
         # Calculate expiration date
         expires_at = datetime.now() + timedelta(days=settings.NOTIFICATION_RETENTION_DAYS)
@@ -82,7 +96,44 @@ class NotificationService:
             channel=notification_data.channel,
         )
 
+        if notification_data.channel == "email":
+            if email_recipient:
+                self._schedule_email(notification_data.model_copy(deep=True), email_recipient)
+            else:
+                logger.warning(
+                    "Email notification skipped: user has no email address",
+                    extra={"user": notification_data.user_id, "type": notification_data.type},
+                )
+
         return NotificationResponse.model_validate(notification)
+
+    def _schedule_email(self, notification_data: NotificationCreate, recipient: str) -> None:
+        task = asyncio.create_task(self._send_notification_email(notification_data, recipient))
+        self._email_tasks.add(task)
+        task.add_done_callback(self._email_tasks.discard)
+
+    async def _send_notification_email(
+        self,
+        notification_data: NotificationCreate,
+        recipient: str,
+    ) -> None:
+        html_body = (
+            f"<p>{escape(notification_data.title)}</p><p>{escape(notification_data.message)}</p>"
+        )
+        message = EmailMessage(
+            recipients=[recipient],
+            subject=notification_data.title,
+            html_body=html_body,
+            text_body=notification_data.message,
+            requested_by=notification_data.type,
+        )
+        try:
+            await self.email_service.send(message)
+        except Exception:
+            logger.warning(
+                "Email notification dispatch failed",
+                extra={"user": notification_data.user_id, "type": notification_data.type},
+            )
 
     async def get_user_notifications(
         self,
