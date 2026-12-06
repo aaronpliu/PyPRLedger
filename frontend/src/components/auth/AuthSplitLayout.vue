@@ -33,6 +33,7 @@
 
     <!-- Brand column: the half that tells what the product is -->
     <aside class="brand-panel">
+      <AuthRaceTrack />
       <div class="brand-content">
         <h1 class="brand-title">
           <BrandLogo variant="full-light" alt="PR Ledger" />
@@ -60,6 +61,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { MagicStick, Collection, DataAnalysis } from '@element-plus/icons-vue'
+import AuthRaceTrack from '@/components/auth/AuthRaceTrack.vue'
 import ThemeSwitcher from '@/components/common/ThemeSwitcher.vue'
 import LanguageSwitcher from '@/components/common/LanguageSwitcher.vue'
 import BrandLogo from '@/components/common/BrandLogo.vue'
@@ -111,11 +113,14 @@ const brandPoints = computed(() => [
 .brand-panel {
   /* Roughly half the screen, but never wider than the story it tells: past
      640px the extra room goes to the form, where the user actually works */
+  position: relative;
   width: clamp(320px, 46%, 680px);
   flex-shrink: 0;
   display: flex;
   align-items: center;
+  overflow: hidden;
   padding: 48px clamp(32px, 5vw, 72px);
+  isolation: isolate;
 }
 
 /* The aurora: three soft blobs of the brand palette drifting slowly across

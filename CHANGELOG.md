@@ -7,8 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.44.1] - 2026-12-03
+
+**Backend Version**: 1.44.1
+**Frontend Version**: 1.41.1
+
 ### Fixed
+- Notification preferences: the page failed with 422 on every visit, because the single-notification routes accepted any path segment and read "preferences" as an id. They now live behind an explicit `/notifications/items/{id}` segment, so every sub-path of the router starts with a literal and no endpoint can be handed another one's URL - declaration order no longer decides which handler runs. **Breaking**: `/notifications/{id}` and `/notifications/{id}/read` became `/notifications/items/{id}` and `/notifications/items/{id}/read`; the frontend call sites moved in the same release
+- Notification board: "Load more" failed with 422 as soon as the window grew past the first load. The window grew by asking for a bigger `page_size` (200, 300 ...) while the list endpoint caps it at 100; it now grows one server page at a time, so the board can hold the whole queue
 - Release changelog script: the previous tag is found reliably again. A version carrying a pre-release or build suffix (`1.45.0-rc1`, `1.45.0+build.3`) used to abort the lookup and fall back to the last 20 commits, and a tag written with fewer segments (`v1.44`) could be picked as older than it is. Both sides are now reduced to their numeric release segments before comparing, so a generated section covers exactly the commits since the last release
+
+---
 
 ## [v1.44.0-frontend] - 2026-12-03
 
