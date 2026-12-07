@@ -44,6 +44,16 @@ class _RecordingService:
         self.list_page_sizes: list[int] = []
         self.created_notifications: list[NotificationCreate] = []
 
+    def get_preference_types(self):
+        return [
+            {
+                "notification_type": "review_assigned",
+                "default_in_app_enabled": True,
+                "default_email_enabled": True,
+                "default_slack_enabled": False,
+            }
+        ]
+
     async def create_notification(self, db, notification_data: NotificationCreate):
         self.created_notifications.append(notification_data)
         return NotificationResponse(
@@ -161,3 +171,12 @@ async def test_test_notification_honors_requested_channel(notifications_client):
 
     assert response.status_code == 200, response.text
     assert service.created_notifications[0].channel == "email"
+
+
+async def test_preference_types_route_is_not_swallowed(notifications_client):
+    client, _ = notifications_client
+
+    response = await client.get(f"{NOTIFICATIONS_URL}/preference-types")
+
+    assert response.status_code == 200, response.text
+    assert response.json()[0]["notification_type"] == "review_assigned"

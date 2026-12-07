@@ -12,6 +12,7 @@ from src.schemas.notification import (
     MarkAsReadRequest,
     NotificationCreate,
     NotificationListResponse,
+    NotificationPreferenceType,
     NotificationPreferenceUpdate,
     NotificationResponse,
     NotificationStats,
@@ -300,6 +301,14 @@ async def delete_notification(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail={"error": "INTERNAL_SERVER_ERROR", "message": str(e)},
         )
+
+
+@router.get("/preference-types", response_model=list[NotificationPreferenceType])
+async def get_notification_preference_types(
+    current_user: Annotated[AuthUser, Depends(get_current_user_with_token)],
+    service: Annotated[NotificationService, Depends(get_notification_service)],
+) -> list[NotificationPreferenceType]:
+    return service.get_preference_types()
 
 
 @router.get("/preferences")

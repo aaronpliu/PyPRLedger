@@ -113,6 +113,8 @@
     "applications": "应用",
     "allTasks": "全部任务",
     "notifications": "通知",
+    "notificationInbox": "通知列表",
+    "notificationPreferences": "通知偏好",
     "adminPanel": "管理面板",
     "systemUsers": "系统用户",
     "gitUsers": "Git 用户",

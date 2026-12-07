@@ -113,6 +113,8 @@
     "applications": "Applications",
     "allTasks": "All Tasks",
     "notifications": "Notifications",
+    "notificationInbox": "Inbox",
+    "notificationPreferences": "Preferences",
     "adminPanel": "Admin Panel",
     "systemUsers": "System Users",
     "gitUsers": "Git Users",

@@ -314,3 +314,15 @@ async def test_create_notification_survives_a_redis_outage(db_session: AsyncSess
 
     assert created.id is not None
     assert created.user_id == "test_user"
+
+
+def test_get_preference_types_includes_pat_expiry() -> None:
+    types = [item.notification_type for item in NotificationService().get_preference_types()]
+
+    assert types == [
+        "review_assigned",
+        "review_completed",
+        "delegation_expiry",
+        "pat_expiry",
+        "system_alert",
+    ]

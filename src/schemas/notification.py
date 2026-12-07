@@ -78,6 +78,15 @@ class NotificationPreferenceBase(BaseModel):
     slack_enabled: bool = Field(default=False, description="Slack notifications enabled")
 
 
+class NotificationPreferenceType(BaseModel):
+    """A notification type that can be configured by a user"""
+
+    notification_type: str = Field(..., description="Notification type key")
+    default_in_app_enabled: bool = Field(default=True)
+    default_email_enabled: bool = Field(default=True)
+    default_slack_enabled: bool = Field(default=False)
+
+
 class NotificationPreferenceUpdate(BaseModel):
     """Schema for updating notification preferences"""
 

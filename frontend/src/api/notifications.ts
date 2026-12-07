@@ -41,6 +41,13 @@ export interface NotificationPreference {
   updated_at: string
 }
 
+export interface NotificationPreferenceType {
+  notification_type: string
+  default_in_app_enabled: boolean
+  default_email_enabled: boolean
+  default_slack_enabled: boolean
+}
+
 export interface NotificationPreferenceUpdate {
   channel_enabled?: boolean
   email_enabled?: boolean
@@ -107,6 +114,10 @@ export const notificationsApi = {
   /**
    * Get user's notification preferences
    */
+  getPreferenceTypes(): Promise<NotificationPreferenceType[]> {
+    return request.get('/notifications/preference-types')
+  },
+
   getPreferences(): Promise<NotificationPreference[]> {
     return request.get('/notifications/preferences')
   },

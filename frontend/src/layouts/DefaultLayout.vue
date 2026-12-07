@@ -59,7 +59,11 @@
                 <el-menu-item index="/releases/dependency-graph">{{ t('menu.releaseDependencyGraph') }}</el-menu-item>
                 <el-menu-item index="/releases/apps">{{ t('menu.appDiff') }}</el-menu-item>
               </el-sub-menu>
-              <el-menu-item index="/notifications">{{ t('menu.notifications') }}</el-menu-item>
+              <el-sub-menu index="notifications">
+                <template #title>{{ t('menu.notifications') }}</template>
+                <el-menu-item index="/notifications">{{ t('menu.notificationInbox') }}</el-menu-item>
+                <el-menu-item index="/notifications/preferences">{{ t('menu.notificationPreferences') }}</el-menu-item>
+              </el-sub-menu>
             </el-menu>
           </nav>
         </div>

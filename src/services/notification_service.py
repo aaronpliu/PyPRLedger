@@ -17,6 +17,7 @@ from src.models.user import User
 from src.schemas.notification import (
     NotificationCreate,
     NotificationListResponse,
+    NotificationPreferenceType,
     NotificationPreferenceUpdate,
     NotificationResponse,
     NotificationStats,
@@ -30,6 +31,14 @@ from src.utils.redis import get_redis_client
 
 
 logger = logging.getLogger(__name__)
+
+PREFERENCE_TYPES = (
+    "review_assigned",
+    "review_completed",
+    "delegation_expiry",
+    "pat_expiry",
+    "system_alert",
+)
 
 
 class NotificationService:
@@ -430,6 +439,12 @@ class NotificationService:
 
         logger.info(f"Updated preferences for user {user_id}, type {notification_type}")
         return preference
+
+    def get_preference_types(self) -> list[NotificationPreferenceType]:
+        return [
+            NotificationPreferenceType(notification_type=notification_type)
+            for notification_type in PREFERENCE_TYPES
+        ]
 
     async def get_preferences(
         self,
