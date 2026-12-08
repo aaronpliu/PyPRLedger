@@ -972,6 +972,54 @@
         </template>
       </el-dialog>
     </el-card>
+
+    <el-card shadow="hover" class="u-mt-20">
+      <template #header>
+        <div class="card-header">
+          <span>{{ t('admin.systemSettings.notificationPreferences') }}</span>
+        </div>
+      </template>
+
+      <p class="setting-description notification-preferences-intro">
+        {{ t('admin.systemSettings.notificationPreferencesDesc') }}
+      </p>
+
+      <div v-loading="notificationPreferencesLoading" class="notification-preferences">
+        <div
+          v-for="(flags, notificationType) in notificationPreferences"
+          :key="notificationType"
+          class="notification-preference-item"
+        >
+          <div class="notification-preference-header">
+            <h3>{{ notificationTypeLabel(notificationType) }}</h3>
+            <p>{{ notificationTypeDescription(notificationType) }}</p>
+          </div>
+
+          <el-form label-position="left" label-width="120px">
+            <el-form-item :label="t('notifications.channel_email')">
+              <el-switch
+                v-model="flags.email_enabled"
+                :active-text="t('common.enabled')"
+                :inactive-text="t('common.disabled')"
+              />
+            </el-form-item>
+          </el-form>
+        </div>
+
+        <div class="notification-preference-actions">
+          <el-button :loading="testEmailSending" @click="sendTestEmail">
+            {{ t('notifications.send_test_email') }}
+          </el-button>
+          <el-button
+            type="primary"
+            :loading="notificationPreferencesSaving"
+            @click="saveNotificationPreferences"
+          >
+            {{ t('common.save') }}
+          </el-button>
+        </div>
+      </div>
+    </el-card>
   </div>
 </template>
 
@@ -981,6 +1029,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Delete, Edit, Plus, VideoPlay } from '@element-plus/icons-vue'
 import { useI18n } from 'vue-i18n'
 import dayjs from 'dayjs'
+import { notificationsApi } from '@/api/notifications'
 import {
   createBanner,
   createFestivalItem,
@@ -992,6 +1041,7 @@ import {
   type BannerLevel,
   type FestivalConfig,
   type FestivalEffect,
+  type NotificationPreferenceFlags,
   type ConfluenceProjectTarget,
   type ConfluenceRepositoryTarget,
   type ConfluenceResolvedTarget,
@@ -1192,6 +1242,12 @@ async function confirmRemove(index: number) {
 
 const confluence = ref<ConfluenceSettings>(emptyConfluenceSettings())
 const confluenceSaving = ref(false)
+
+const notificationPreferences = ref<Record<string, NotificationPreferenceFlags>>({})
+const notificationPreferencesLoading = ref(false)
+const notificationPreferencesSaving = ref(false)
+const testEmailSending = ref(false)
+
 const repositorySearch = ref('')
 
 /** A switch choice as three states, rather than the null the endpoint takes. */
@@ -1504,6 +1560,7 @@ onMounted(async () => {
     loadBannerSettings(),
     loadFestivalSettings(),
     loadConfluenceSettings(),
+    loadNotificationPreferences(),
   ])
 })
 
@@ -1571,6 +1628,77 @@ const handleLlmSave = async () => {
     await loadLlmSettings()
   } finally {
     llmSaving.value = false
+  }
+}
+
+const NOTIFICATION_TYPE_LABEL_KEYS: Record<string, string> = {
+  review_assigned: 'notifications.type_review_assigned',
+  review_completed: 'notifications.type_review_completed',
+  delegation_expiry: 'notifications.type_delegation_expiry',
+  pat_expiry: 'notifications.type_pat_expiry',
+  system_alert: 'notifications.type_system_alert',
+}
+
+const NOTIFICATION_TYPE_DESCRIPTION_KEYS: Record<string, string> = {
+  review_assigned: 'notifications.desc_review_assigned',
+  review_completed: 'notifications.desc_review_completed',
+  delegation_expiry: 'notifications.desc_delegation_expiry',
+  pat_expiry: 'notifications.desc_pat_expiry',
+  system_alert: 'notifications.desc_system_alert',
+}
+
+function notificationTypeLabel(type: string): string {
+  return t(NOTIFICATION_TYPE_LABEL_KEYS[type] ?? type)
+}
+
+function notificationTypeDescription(type: string): string {
+  const key = NOTIFICATION_TYPE_DESCRIPTION_KEYS[type]
+  return key ? t(key) : ''
+}
+
+const loadNotificationPreferences = async () => {
+  notificationPreferencesLoading.value = true
+  try {
+    const config = await rbacApi.getNotificationPreferences()
+    notificationPreferences.value = config.preferences
+  } catch (error) {
+    console.error('Failed to load notification preferences:', error)
+    ElMessage.error(t('admin.systemSettings.loadFailed'))
+  } finally {
+    notificationPreferencesLoading.value = false
+  }
+}
+
+const saveNotificationPreferences = async () => {
+  notificationPreferencesSaving.value = true
+  try {
+    const response = await rbacApi.updateNotificationPreferences(notificationPreferences.value)
+    notificationPreferences.value = response.preferences
+    ElMessage.success(t('admin.systemSettings.saveSuccess'))
+  } catch (error: any) {
+    console.error('Failed to save notification preferences:', error)
+    ElMessage.error(error.response?.data?.detail || t('admin.systemSettings.saveFailed'))
+  } finally {
+    notificationPreferencesSaving.value = false
+  }
+}
+
+const sendTestEmail = async () => {
+  testEmailSending.value = true
+  try {
+    await notificationsApi.sendTestNotification({
+      type: 'test_email',
+      title: t('notifications.test_email_title'),
+      message: t('notifications.test_email_message'),
+      priority: 'normal',
+      channel: 'email',
+    })
+    ElMessage.success(t('notifications.test_email_sent'))
+  } catch (error: any) {
+    console.error('Failed to send test email:', error)
+    ElMessage.error(error.response?.data?.detail || t('notifications.test_email_error'))
+  } finally {
+    testEmailSending.value = false
   }
 }
 
@@ -1884,5 +2012,33 @@ const loadConfluenceSettings = async () => {
 
 .target-override-input {
   margin-top: 8px;
+}
+
+.notification-preferences-intro {
+  margin: 0 0 16px;
+}
+
+.notification-preference-item {
+  padding: 16px;
+  margin-bottom: 12px;
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 8px;
+}
+
+.notification-preference-header h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+
+.notification-preference-header p {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+
+.notification-preference-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
 }
 </style>

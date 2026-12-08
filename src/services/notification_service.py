@@ -12,15 +12,16 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.config import settings
-from src.models.notification import Notification, NotificationPreference
+from src.models.notification import Notification
 from src.models.user import User
 from src.schemas.notification import (
+    NOTIFICATION_PREFERENCE_SETTING_KEY,
     NotificationCreate,
     NotificationListResponse,
-    NotificationPreferenceType,
-    NotificationPreferenceUpdate,
     NotificationResponse,
     NotificationStats,
+    default_notification_preferences,
+    parse_notification_preferences,
 )
 from src.services.email.models import EmailMessage
 from src.services.email.service import EmailService
@@ -32,17 +33,9 @@ from src.utils.redis import get_redis_client
 
 logger = logging.getLogger(__name__)
 
-PREFERENCE_TYPES = (
-    "review_assigned",
-    "review_completed",
-    "delegation_expiry",
-    "pat_expiry",
-    "system_alert",
-)
-
 
 class NotificationService:
-    """Service for managing notifications and preferences"""
+    """Service for managing notifications"""
 
     def __init__(self, metrics: MetricsCollector | None = None):
         self.metrics = metrics or metrics_module.metrics
@@ -63,14 +56,22 @@ class NotificationService:
         email_allowed = True
         if notification_data.channel == "email":
             try:
-                preference = await self.get_preference(
-                    db, notification_data.user_id, notification_data.type
+                # Local import keeps the notification module independent of the
+                # RBAC module's import graph at load time.
+                from src.services.rbac_service import RBACService
+
+                rbac_service = RBACService(db)
+                stored = await rbac_service.get_setting(
+                    NOTIFICATION_PREFERENCE_SETTING_KEY,
+                    default_value=json.dumps(default_notification_preferences()),
                 )
-                if preference and (not preference.channel_enabled or not preference.email_enabled):
+                preferences = parse_notification_preferences(stored)
+                flags = preferences.get(notification_data.type)
+                if flags and (not flags["channel_enabled"] or not flags["email_enabled"]):
                     email_allowed = False
             except Exception as e:
                 logger.warning(
-                    "Email preference lookup failed; allowing delivery",
+                    "Admin email preference lookup failed; allowing delivery",
                     extra={
                         "user": notification_data.user_id,
                         "type": notification_data.type,
@@ -398,77 +399,6 @@ class NotificationService:
             by_priority=by_priority,
             by_type=by_type,
         )
-
-    async def update_preferences(
-        self,
-        db: AsyncSession,
-        user_id: str,
-        notification_type: str,
-        updates: NotificationPreferenceUpdate,
-    ) -> NotificationPreference:
-        """Update notification preferences for a user"""
-        # Find existing preference or create new one
-        stmt = select(NotificationPreference).where(
-            NotificationPreference.user_id == user_id,
-            NotificationPreference.notification_type == notification_type,
-        )
-        result = await db.execute(stmt)
-        preference = result.scalar_one_or_none()
-
-        if not preference:
-            # Create new preference with defaults
-            preference = NotificationPreference(
-                user_id=user_id,
-                notification_type=notification_type,
-            )
-            db.add(preference)
-            await db.flush()
-
-        # Apply updates
-        if updates.channel_enabled is not None:
-            preference.channel_enabled = updates.channel_enabled
-        if updates.email_enabled is not None:
-            preference.email_enabled = updates.email_enabled
-        if updates.in_app_enabled is not None:
-            preference.in_app_enabled = updates.in_app_enabled
-        if updates.slack_enabled is not None:
-            preference.slack_enabled = updates.slack_enabled
-
-        await db.flush()
-        await db.refresh(preference)
-
-        logger.info(f"Updated preferences for user {user_id}, type {notification_type}")
-        return preference
-
-    def get_preference_types(self) -> list[NotificationPreferenceType]:
-        return [
-            NotificationPreferenceType(notification_type=notification_type)
-            for notification_type in PREFERENCE_TYPES
-        ]
-
-    async def get_preferences(
-        self,
-        db: AsyncSession,
-        user_id: str,
-    ) -> list[NotificationPreference]:
-        """Get all notification preferences for a user"""
-        stmt = select(NotificationPreference).where(NotificationPreference.user_id == user_id)
-        result = await db.execute(stmt)
-        return result.scalars().all()
-
-    async def get_preference(
-        self,
-        db: AsyncSession,
-        user_id: str,
-        notification_type: str,
-    ) -> NotificationPreference | None:
-        """Get specific notification preference for a user"""
-        stmt = select(NotificationPreference).where(
-            NotificationPreference.user_id == user_id,
-            NotificationPreference.notification_type == notification_type,
-        )
-        result = await db.execute(stmt)
-        return result.scalar_one_or_none()
 
     async def cleanup_expired_notifications(self, db: AsyncSession) -> int:
         """Remove expired notifications (background task)"""

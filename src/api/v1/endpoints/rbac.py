@@ -19,6 +19,13 @@ from src.core.database import get_db_session
 from src.core.permissions import get_current_user_with_token
 from src.models.auth_user import AuthUser
 from src.models.role import Role
+from src.schemas.notification import (
+    NOTIFICATION_PREFERENCE_SETTING_KEY,
+    NOTIFICATION_PREFERENCE_TYPES,
+    AdminNotificationPreferencesUpdate,
+    default_notification_preferences,
+    parse_notification_preferences,
+)
 from src.schemas.rbac import (
     RoleAssignmentRequest,
     RoleAssignmentResponse,
@@ -969,6 +976,111 @@ async def update_confluence_settings(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to update Confluence settings: {str(e)}",
+        ) from e
+
+
+# ============================================================================
+# Notification Preference Settings Endpoints
+# ============================================================================
+
+
+def _notification_preferences_payload(
+    preferences: dict[str, dict[str, bool]],
+) -> dict:
+    """Return the catalog and the stored switches in one response."""
+    return {
+        "types": [
+            {
+                "notification_type": notification_type,
+                "default_in_app_enabled": flags["in_app_enabled"],
+                "default_email_enabled": flags["email_enabled"],
+                "default_slack_enabled": flags["slack_enabled"],
+            }
+            for notification_type, flags in default_notification_preferences().items()
+        ],
+        "preferences": preferences,
+    }
+
+
+@router.get(
+    "/settings/notification-preferences",
+    response_model=dict,
+    summary="Get system-wide notification preferences",
+    description=(
+        "Return the supported notification types and their system-wide channel "
+        "switches. Requires manage settings permission."
+    ),
+)
+async def get_notification_preferences(
+    current_user: Annotated[AuthUser, Depends(get_current_user_with_token)],
+    rbac_service: Annotated[RBACService, Depends(get_rbac_service)],
+) -> dict:
+    """Read the admin-managed preferences that gate email delivery."""
+    await rbac_service.require_permission(current_user.id, "manage", "settings")
+
+    try:
+        stored = await rbac_service.get_setting(
+            NOTIFICATION_PREFERENCE_SETTING_KEY,
+            default_value=json.dumps(default_notification_preferences()),
+        )
+        return _notification_preferences_payload(parse_notification_preferences(stored))
+    except Exception as e:
+        logger.error(f"Failed to get notification preferences: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to get notification preferences: {str(e)}",
+        ) from e
+
+
+@router.put(
+    "/settings/notification-preferences",
+    response_model=dict,
+    summary="Update system-wide notification preferences",
+    description=(
+        "Replace the system-wide channel switches for every supported notification "
+        "type. Requires manage settings permission."
+    ),
+)
+async def update_notification_preferences(
+    updates: AdminNotificationPreferencesUpdate,
+    current_user: Annotated[AuthUser, Depends(get_current_user_with_token)],
+    rbac_service: Annotated[RBACService, Depends(get_rbac_service)],
+) -> dict:
+    """Write the admin-managed preferences used when deciding whether to email."""
+    await rbac_service.require_permission(current_user.id, "manage", "settings")
+
+    unknown = set(updates.preferences) - set(NOTIFICATION_PREFERENCE_TYPES)
+    if unknown:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unknown notification types: {', '.join(sorted(unknown))}",
+        )
+
+    preferences = default_notification_preferences()
+    for notification_type, flags in updates.preferences.items():
+        preferences[notification_type] = flags.model_dump()
+
+    try:
+        # The settings store only updates a row it already has; reading one is
+        # how it comes into existence on a fresh installation.
+        await rbac_service.get_setting(
+            NOTIFICATION_PREFERENCE_SETTING_KEY,
+            default_value=json.dumps(default_notification_preferences()),
+        )
+        await rbac_service.update_setting(
+            setting_key=NOTIFICATION_PREFERENCE_SETTING_KEY,
+            setting_value=json.dumps(preferences, ensure_ascii=False),
+            updated_by=current_user.id,
+            description="System-wide notification preferences managed by administrators",
+        )
+        return _notification_preferences_payload(preferences)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
+    except Exception as e:
+        logger.error(f"Failed to update notification preferences: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to update notification preferences: {str(e)}",
         ) from e
 
 

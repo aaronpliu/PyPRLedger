@@ -12,13 +12,12 @@ from src.schemas.notification import (
     MarkAsReadRequest,
     NotificationCreate,
     NotificationListResponse,
-    NotificationPreferenceType,
-    NotificationPreferenceUpdate,
     NotificationResponse,
     NotificationStats,
     TestNotificationRequest,
 )
 from src.services.notification_service import NotificationService
+from src.services.rbac_service import RBACService
 
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
@@ -27,6 +26,13 @@ router = APIRouter(prefix="/notifications", tags=["notifications"])
 def get_notification_service() -> NotificationService:
     """Dependency to get notification service instance"""
     return NotificationService()
+
+
+def get_rbac_service(
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> RBACService:
+    """Dependency for the permission check on the admin test-notification tool."""
+    return RBACService(db)
 
 
 @router.get("/", response_model=NotificationListResponse)
@@ -303,113 +309,35 @@ async def delete_notification(
         )
 
 
-@router.get("/preference-types", response_model=list[NotificationPreferenceType])
-async def get_notification_preference_types(
-    current_user: Annotated[AuthUser, Depends(get_current_user_with_token)],
-    service: Annotated[NotificationService, Depends(get_notification_service)],
-) -> list[NotificationPreferenceType]:
-    return service.get_preference_types()
-
-
-@router.get("/preferences")
-async def get_notification_preferences(
-    db: Annotated[AsyncSession, Depends(get_db_session)],
-    current_user: Annotated[AuthUser, Depends(get_current_user_with_token)],
-    service: Annotated[NotificationService, Depends(get_notification_service)],
-) -> list[dict]:
-    """
-    Get user's notification preferences
-
-    Returns all notification preferences configured for the user.
-
-    Single notifications live under ``/items/{id}``: every sub-path of this
-    router starts with a literal, so no endpoint can capture another one's path
-    whatever order they are declared in.
-
-    Args:
-        db: Database session
-        current_user: Authenticated user
-        service: Notification service
-
-    Returns:
-        list[dict]: List of notification preferences
-    """
-    try:
-        preferences = await service.get_preferences(db=db, user_id=current_user.username)
-        return [pref.to_dict() for pref in preferences]
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail={"error": "INTERNAL_SERVER_ERROR", "message": str(e)},
-        )
-
-
-@router.put("/preferences/{notification_type}")
-async def update_notification_preference(
-    notification_type: str,
-    updates: NotificationPreferenceUpdate,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
-    current_user: Annotated[AuthUser, Depends(get_current_user_with_token)],
-    service: Annotated[NotificationService, Depends(get_notification_service)],
-) -> dict:
-    """
-    Update notification preferences
-
-    Updates or creates notification preferences for a specific notification type.
-
-    Args:
-        notification_type: Type of notification (e.g., 'review_assigned')
-        updates: Preference updates (partial update supported)
-        db: Database session
-        current_user: Authenticated user
-        service: Notification service
-
-    Returns:
-        dict: Updated preference data
-
-    Raises:
-        HTTPException: 422 if validation fails
-    """
-    try:
-        preference = await service.update_preferences(
-            db=db,
-            user_id=current_user.username,
-            notification_type=notification_type,
-            updates=updates,
-        )
-        return preference.to_dict()
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail={"error": "INTERNAL_SERVER_ERROR", "message": str(e)},
-        )
-
-
 @router.post("/test")
 async def send_test_notification(
     request: TestNotificationRequest,
     db: Annotated[AsyncSession, Depends(get_db_session)],
     current_user: Annotated[AuthUser, Depends(get_current_user_with_token)],
     service: Annotated[NotificationService, Depends(get_notification_service)],
+    rbac_service: Annotated[RBACService, Depends(get_rbac_service)],
 ) -> NotificationResponse:
     """
-    Send a test notification to the current user
+    Send a test notification to the current user (admin tool)
 
     Creates a test notification for debugging and testing purposes.
-    Rate limited to prevent abuse.
+    Requires manage settings permission; rate limited to prevent abuse.
 
     Args:
         request: Test notification parameters
         db: Database session
         current_user: Authenticated user
         service: Notification service
+        rbac_service: Permission service
 
     Returns:
         NotificationResponse: Created test notification
 
     Raises:
-        HTTPException: 429 if rate limit exceeded
+        HTTPException: 403 if the user cannot manage settings, 429 if rate limited
     """
+    await rbac_service.require_permission(current_user.id, "manage", "settings")
+
     try:
         notification_data = NotificationCreate(
             user_id=current_user.username,

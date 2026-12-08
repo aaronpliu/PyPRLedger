@@ -4,8 +4,9 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.schemas.notification import (
+    NOTIFICATION_PREFERENCE_TYPES,
     NotificationCreate,
-    NotificationPreferenceUpdate,
+    default_notification_preferences,
 )
 from src.services.notification_service import NotificationService
 
@@ -159,57 +160,6 @@ async def test_delete_notification(db_session: AsyncSession):
 
 
 @pytest.mark.asyncio
-async def test_update_preferences(db_session: AsyncSession):
-    """Test updating notification preferences"""
-    service = NotificationService()
-
-    # Update preferences
-    updates = NotificationPreferenceUpdate(
-        email_enabled=False,
-        slack_enabled=True,
-    )
-    preference = await service.update_preferences(
-        db_session,
-        user_id="test_user",
-        notification_type="review_assigned",
-        updates=updates,
-    )
-
-    assert preference.user_id == "test_user"
-    assert preference.notification_type == "review_assigned"
-    assert preference.email_enabled is False
-    assert preference.slack_enabled is True
-
-
-@pytest.mark.asyncio
-async def test_get_preferences(db_session: AsyncSession):
-    """Test getting user preferences"""
-    service = NotificationService()
-
-    # Create preferences
-    updates1 = NotificationPreferenceUpdate(email_enabled=False)
-    await service.update_preferences(
-        db_session,
-        user_id="test_user",
-        notification_type="review_assigned",
-        updates=updates1,
-    )
-
-    updates2 = NotificationPreferenceUpdate(in_app_enabled=False)
-    await service.update_preferences(
-        db_session,
-        user_id="test_user",
-        notification_type="review_completed",
-        updates=updates2,
-    )
-
-    # Get all preferences
-    preferences = await service.get_preferences(db_session, "test_user")
-
-    assert len(preferences) == 2
-
-
-@pytest.mark.asyncio
 async def test_get_notification_stats(db_session: AsyncSession):
     """Test getting notification statistics"""
     service = NotificationService()
@@ -316,13 +266,8 @@ async def test_create_notification_survives_a_redis_outage(db_session: AsyncSess
     assert created.user_id == "test_user"
 
 
-def test_get_preference_types_includes_pat_expiry() -> None:
-    types = [item.notification_type for item in NotificationService().get_preference_types()]
+def test_admin_preference_defaults_cover_every_supported_type() -> None:
+    preferences = default_notification_preferences()
 
-    assert types == [
-        "review_assigned",
-        "review_completed",
-        "delegation_expiry",
-        "pat_expiry",
-        "system_alert",
-    ]
+    assert tuple(preferences) == NOTIFICATION_PREFERENCE_TYPES
+    assert preferences["pat_expiry"]["email_enabled"] is True

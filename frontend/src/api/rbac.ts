@@ -50,6 +50,26 @@ export interface DelegationListQuery {
   include_expired?: boolean
 }
 
+// Admin-managed notification preferences (system-wide)
+export interface NotificationPreferenceType {
+  notification_type: string
+  default_in_app_enabled: boolean
+  default_email_enabled: boolean
+  default_slack_enabled: boolean
+}
+
+export interface NotificationPreferenceFlags {
+  channel_enabled: boolean
+  email_enabled: boolean
+  in_app_enabled: boolean
+  slack_enabled: boolean
+}
+
+export interface NotificationPreferencesSettings {
+  types: NotificationPreferenceType[]
+  preferences: Record<string, NotificationPreferenceFlags>
+}
+
 // RBAC API
 export const rbacApi = {
   // Get all roles
@@ -137,6 +157,18 @@ export const rbacApi = {
   // Update registration enabled setting
   updateRegistrationEnabled(enabled: boolean): Promise<{ message: string; registration_enabled: boolean }> {
     return request.put('/rbac/settings/registration-enabled', { registration_enabled: enabled })
+  },
+
+  /** Get the system-wide notification preferences (admin only) */
+  getNotificationPreferences(): Promise<NotificationPreferencesSettings> {
+    return request.get('/rbac/settings/notification-preferences')
+  },
+
+  /** Replace the system-wide notification preferences (admin only) */
+  updateNotificationPreferences(
+    preferences: Record<string, NotificationPreferenceFlags>
+  ): Promise<NotificationPreferencesSettings & { message: string }> {
+    return request.put('/rbac/settings/notification-preferences', { preferences })
   },
 
   // ===== LLM Settings APIs =====

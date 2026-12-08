@@ -113,8 +113,6 @@
     "applications": "Applications",
     "allTasks": "All Tasks",
     "notifications": "Notifications",
-    "notificationInbox": "Inbox",
-    "notificationPreferences": "Preferences",
     "adminPanel": "Admin Panel",
     "systemUsers": "System Users",
     "gitUsers": "Git Users",
@@ -959,7 +957,9 @@
       "confluenceParentInvalid": "A parent page id is a number",
       "confluenceTargetEmpty": "Set a space, a parent page, or switch publishing or auto sync off",
       "confluenceProjectDeleteConfirm": "Delete this project default? Its repositories fall back to the instance.",
-      "confluenceRepositoryClearConfirm": "Clear this repository's target? It falls back to its project."
+      "confluenceRepositoryClearConfirm": "Clear this repository's target? It falls back to its project.",
+      "notificationPreferences": "Notification Preferences",
+      "notificationPreferencesDesc": "System-wide email switches. Administrators decide which notices are delivered; users cannot turn them off."
     },
     "git_user_management": "Git User Management",
     "add_git_user": "Add Git User",

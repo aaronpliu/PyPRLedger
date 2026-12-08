@@ -15,8 +15,9 @@ import { notificationsApi } from '@/api/notifications'
 /**
  * Single notifications live under `/notifications/items/{id}`: that literal
  * segment is what keeps the endpoint from shadowing the collection's own
- * sub-paths (`/notifications/preferences`, `/stats`, ...). These assertions pin
- * the URLs the app actually asks for, so the two sides cannot drift apart.
+ * sub-paths (`/stats`, ...). These assertions pin the URLs the app actually
+ * asks for, so the two sides cannot drift apart. Preference settings moved to
+ * the admin settings API.
  */
 describe('notifications api paths', () => {
   beforeEach(() => {
@@ -31,14 +32,12 @@ describe('notifications api paths', () => {
     notificationsApi.getUnreadCount()
     notificationsApi.getStats()
     notificationsApi.markAllAsRead()
-    notificationsApi.getPreferences()
     notificationsApi.sendTestNotification({ title: 'hello', channel: 'email' })
 
     expect(vi.mocked(request.get).mock.calls.map(([url]) => url)).toEqual([
       '/notifications/',
       '/notifications/unread-count',
       '/notifications/stats',
-      '/notifications/preferences',
     ])
     expect(vi.mocked(request.post).mock.calls.map(([url]) => url)).toEqual([
       '/notifications/read-all',
@@ -58,13 +57,5 @@ describe('notifications api paths', () => {
     expect(request.get).toHaveBeenCalledWith('/notifications/items/7')
     expect(request.post).toHaveBeenCalledWith('/notifications/items/7/read')
     expect(request.delete).toHaveBeenCalledWith('/notifications/items/7')
-  })
-
-  it('keeps preference updates under the preferences literal', () => {
-    notificationsApi.updatePreference('review_assigned', { email_enabled: true })
-
-    expect(request.put).toHaveBeenCalledWith('/notifications/preferences/review_assigned', {
-      email_enabled: true,
-    })
   })
 })

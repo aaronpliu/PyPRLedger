@@ -113,8 +113,6 @@
     "applications": "應用",
     "allTasks": "全部任務",
     "notifications": "通知",
-    "notificationInbox": "通知列表",
-    "notificationPreferences": "通知偏好",
     "adminPanel": "管理面板",
     "systemUsers": "系統使用者",
     "gitUsers": "Git 使用者",
@@ -959,7 +957,9 @@
       "confluenceParentInvalid": "上層頁面 ID 必須是數字",
       "confluenceTargetEmpty": "請設定空間、上層頁面，或關閉發佈／自動同步",
       "confluenceProjectDeleteConfirm": "刪除該專案預設？其倉庫將回退到實例預設。",
-      "confluenceRepositoryClearConfirm": "清除該倉庫的設定？它將回退到所屬專案。"
+      "confluenceRepositoryClearConfirm": "清除該倉庫的設定？它將回退到所屬專案。",
+      "notificationPreferences": "通知偏好設定",
+      "notificationPreferencesDesc": "系統層級郵件開關。由管理員決定哪些通知會發送，使用者無法自行關閉。"
     },
     "git_user_management": "Git 使用者管理",
     "add_git_user": "新增 Git 使用者",

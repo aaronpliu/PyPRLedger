@@ -10,8 +10,14 @@ import {
   type ConfluenceResolvedTarget,
   type ConfluenceSettings,
   type ConfluenceTargetsPayload,
+  type NotificationPreferenceFlags,
 } from '@/api/rbac'
+import { notificationsApi } from '@/api/notifications'
 import enMessages from '@/locales/en.json'
+
+vi.mock('@/api/notifications', () => ({
+  notificationsApi: { sendTestNotification: vi.fn() },
+}))
 
 // `createBanner` is a real helper the view uses, so the module is only partly faked.
 vi.mock('@/api/rbac', async (importOriginal) => {
@@ -25,8 +31,12 @@ vi.mock('@/api/rbac', async (importOriginal) => {
       updateLlmConfig: vi.fn(),
       getBanner: vi.fn(),
       updateBanner: vi.fn(),
+      getFestivalAnimation: vi.fn(),
+      updateFestivalAnimation: vi.fn(),
       getConfluenceTargets: vi.fn(),
       updateConfluenceTargets: vi.fn(),
+      getNotificationPreferences: vi.fn(),
+      updateNotificationPreferences: vi.fn(),
     },
   }
 })
@@ -53,6 +63,16 @@ function banner(patch: Partial<BannerItem> = {}): BannerItem {
   }
 }
 
+function notificationFlags(patch: Partial<NotificationPreferenceFlags> = {}): NotificationPreferenceFlags {
+  return {
+    channel_enabled: true,
+    email_enabled: true,
+    in_app_enabled: true,
+    slack_enabled: false,
+    ...patch,
+  }
+}
+
 async function mountView(banners: BannerItem[], confluence: ConfluenceSettings = noTargets()) {
   vi.mocked(rbacApi.getRegistrationEnabled).mockResolvedValue({ registration_enabled: true })
   vi.mocked(rbacApi.getLlmConfig).mockResolvedValue({
@@ -62,7 +82,17 @@ async function mountView(banners: BannerItem[], confluence: ConfluenceSettings =
     has_api_key: false,
   })
   vi.mocked(rbacApi.getBanner).mockResolvedValue({ banners })
+  vi.mocked(rbacApi.getFestivalAnimation).mockResolvedValue({ festivals: [] })
   vi.mocked(rbacApi.getConfluenceTargets).mockResolvedValue(confluence)
+  vi.mocked(rbacApi.getNotificationPreferences).mockResolvedValue({
+    types: [],
+    preferences: { pat_expiry: notificationFlags() },
+  })
+  vi.mocked(rbacApi.updateNotificationPreferences).mockImplementation(async (preferences) => ({
+    message: 'ok',
+    types: [],
+    preferences,
+  }))
   // Answer the way the endpoint does, so the list the view keeps is the list it sent.
   vi.mocked(rbacApi.updateBanner).mockImplementation(async (data) => ({
     message: 'ok',
@@ -711,5 +741,34 @@ describe('SystemSettingsView Confluence publishing targets', () => {
       ],
       repositories: [],
     })
+  })
+
+  it('lets an admin manage system-wide email switches and test delivery', async () => {
+    const { wrapper } = await mountView([])
+
+    expect(wrapper.text()).toContain(messages.notificationPreferences)
+    expect(wrapper.findAll('.notification-preference-item')).toHaveLength(1)
+
+    await wrapper.find('.notification-preference-item input').setValue(false)
+    await flushPromises()
+
+    const actions = wrapper.findAll('.notification-preference-actions button')
+    const save = actions.find((button) => button.text() === enMessages.common.save)
+    await save!.trigger('click')
+    await flushPromises()
+
+    expect(rbacApi.updateNotificationPreferences).toHaveBeenCalledWith({
+      pat_expiry: notificationFlags({ email_enabled: false }),
+    })
+
+    const testEmail = actions.find(
+      (button) => button.text() === enMessages.notifications.send_test_email
+    )
+    await testEmail!.trigger('click')
+    await flushPromises()
+
+    expect(notificationsApi.sendTestNotification).toHaveBeenCalledWith(
+      expect.objectContaining({ channel: 'email' })
+    )
   })
 })

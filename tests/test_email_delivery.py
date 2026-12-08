@@ -9,10 +9,12 @@ from prometheus_client import CollectorRegistry
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.config import settings
-from src.models.notification import NotificationPreference
+from src.models.system_setting import SystemSetting
 from src.models.user import User
 from src.schemas.notification import (
+    NOTIFICATION_PREFERENCE_SETTING_KEY,
     NotificationCreate,
+    default_notification_preferences,
 )
 from src.schemas.notification import (
     TestNotificationRequest as NotificationRequestSchema,
@@ -229,7 +231,7 @@ def test_test_notification_request_accepts_email_channel() -> None:
 
 
 @pytest.mark.asyncio
-async def test_email_notification_respects_user_preference(
+async def test_email_notification_respects_admin_preference(
     db_session: AsyncSession,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -241,12 +243,12 @@ async def test_email_notification_respects_user_preference(
             email_address="no_email@x.com",
         )
     )
+    preferences = default_notification_preferences()
+    preferences["review_assigned"]["email_enabled"] = False
     db_session.add(
-        NotificationPreference(
-            user_id="no_email",
-            notification_type="review_assigned",
-            channel_enabled=True,
-            email_enabled=False,
+        SystemSetting(
+            setting_key=NOTIFICATION_PREFERENCE_SETTING_KEY,
+            setting_value=json.dumps(preferences),
         )
     )
     await db_session.flush()

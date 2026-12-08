@@ -113,8 +113,6 @@
     "applications": "应用",
     "allTasks": "全部任务",
     "notifications": "通知",
-    "notificationInbox": "通知列表",
-    "notificationPreferences": "通知偏好",
     "adminPanel": "管理面板",
     "systemUsers": "系统用户",
     "gitUsers": "Git 用户",
@@ -959,7 +957,9 @@
       "confluenceParentInvalid": "父页面 ID 必须是数字",
       "confluenceTargetEmpty": "请设置空间、父页面，或关闭发布／自动同步",
       "confluenceProjectDeleteConfirm": "删除该项目默认？其仓库将回退到实例默认。",
-      "confluenceRepositoryClearConfirm": "清除该仓库的设置？它将回退到所属项目。"
+      "confluenceRepositoryClearConfirm": "清除该仓库的设置？它将回退到所属项目。",
+      "notificationPreferences": "通知偏好设置",
+      "notificationPreferencesDesc": "系统级邮件开关。由管理员决定哪些通知会发送，用户无法自行关闭。"
     },
     "git_user_management": "Git 用户管理",
     "add_git_user": "添加 Git 用户",

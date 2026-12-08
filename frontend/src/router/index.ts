@@ -105,8 +105,7 @@ const routes: RouteRecordRaw[] = [
       },
       {
         path: 'notifications/preferences',
-        name: 'NotificationPreferences',
-        component: () => import('@/views/notifications/NotificationPreferenceView.vue'),
+        redirect: { name: 'SystemSettings' },
       },
       // Releases (compare releases / check commits against a release)
       {
