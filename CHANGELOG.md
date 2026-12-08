@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.45.0] - 2026-12-08
+
+**Backend Version**: 1.45.0
+**Frontend Version**: 1.42.0
+
+### Added
+- Email delivery now has a provider abstraction with SMTP and a generic HTTP email API. SMTP wins when both are configured; otherwise the HTTP API is used, and with neither configured email is skipped instead of failing the notification. Delivery failures stay isolated from the request, with counters and latency metrics, and the configuration guide documents both paths
+- Delegation expiry and personal access token expiry now emit email notices. PAT reminders fire seven days before expiry and are deduplicated per token, so the periodic cleanup cannot warn twice
+- The sign-in landing page gained a subtle animation and a copyright line
+
+### Fixed
+- The App Diff HTML report printed its generated timestamp and commit dates in UTC while the on-screen export used the viewer's local timezone. Reports now render in the configured application timezone, and callers can pass `?timezone=Asia/Shanghai` (any IANA name) to match a specific UI locale; invalid names are rejected with 400. The download filename uses the same timezone
+
+### Changed
+- Notification preferences moved from user self-service to a system-wide admin setting. `/myadmin/settings` now hosts one email switch per notification type plus a Send Test Email button, stored in `system_settings` under `notification_preferences`; reads and writes require `manage settings`, so only system administrators can change them and users can no longer silence important notices by leaving an option off
+- The user-level preference API, SQLAlchemy model, menu entry, page and translated labels were removed; the old bookmark path now redirects to admin settings. Email gating reads the administrator's switches and fails open if the setting cannot be read, so a settings-store outage does not suppress notifications
+- The notification menu is a single Inbox entry again; preferences are no longer a user-facing submenu
+
+### Documentation
+- OpenSpec now records the email-delivery design and the synced `email-delivery` spec; the notification configuration guide and PRD were updated to describe admin-managed preferences and the admin-only test endpoint
+
+---
+
 ## [1.44.1] - 2026-12-03
 
 **Backend Version**: 1.44.1
