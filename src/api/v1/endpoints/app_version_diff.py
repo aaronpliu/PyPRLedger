@@ -1,10 +1,9 @@
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,7 +18,11 @@ from src.schemas.app_version_diff import (
     AppVersionDiffRequest,
     AppVersionDiffResponse,
 )
-from src.services.app_diff_report import render_app_diff_report
+from src.services.app_diff_report import (
+    render_app_diff_report,
+    report_timestamp,
+    resolve_report_timezone,
+)
 from src.services.app_version_diff_service import (
     AppVersionDiffService,
     DependencyRepository,
@@ -191,6 +194,13 @@ async def compare_app_releases_report(
     registry: Annotated[ProjectRegistryService, Depends(get_registry_service)],
     format: Literal["html", "json"] = Query(default="html"),
     download: bool = Query(default=False),
+    timezone: str | None = Query(
+        default=None,
+        description=(
+            "IANA timezone for the report timestamp, e.g. Asia/Shanghai. "
+            "Defaults to the configured application timezone."
+        ),
+    ),
 ) -> Response:
     """Run the comparison and return it as a self-contained HTML report.
 
@@ -207,6 +217,9 @@ async def compare_app_releases_report(
       post-process the data itself.
     - ``download``: adds a ``Content-Disposition: attachment`` header with a
       timestamped filename, so a browser saves instead of displays.
+    - ``timezone``: IANA timezone for the generated timestamp and filename.
+      It defaults to the application's configured ``TIMEZONE`` so the API report
+      shows the same local time as the UI export.
 
     Example::
 
@@ -221,10 +234,15 @@ async def compare_app_releases_report(
     if format == "json":
         return JSONResponse(content=result.model_dump(mode="json"))
 
-    html = render_app_diff_report(result)
+    try:
+        report_timezone = resolve_report_timezone(timezone)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+
+    html = render_app_diff_report(result, tz_name=report_timezone)
     headers = {}
     if download:
-        stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+        stamp = report_timestamp(fmt="%Y%m%d-%H%M%S", tz_name=report_timezone)
         scope = re.sub(r"[^A-Za-z0-9._-]+", "_", f"{result.project_key}-{result.repository_slug}")
         headers["Content-Disposition"] = f'attachment; filename="app-diff-{scope}-{stamp}.html"'
     return Response(content=html, media_type="text/html", headers=headers)
