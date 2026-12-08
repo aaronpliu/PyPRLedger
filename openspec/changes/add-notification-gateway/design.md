@@ -1,3 +1,9 @@
+> Status note (2026-12-08): the user-level `NotificationPreference` model/table
+> and `NotificationPreferenceView.vue` were removed when preferences moved to
+> admin-managed `system_settings` (`notification_preferences`). Rows and tasks
+> below that assume a per-user preference table are historical; use the system
+> settings key and admin endpoint as the current source of truth.
+
 ## Context
 
 The product already tells people things — a reviewer is assigned, a review is added — but only inside the application. `NotificationService.create_notification()` (`src/services/notification_service.py:35`) writes a row and returns; the bell menu polls the notification API for it (`frontend/src/components/common/NotificationBell.vue:85,92-114`). Nothing leaves the process.

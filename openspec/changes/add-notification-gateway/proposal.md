@@ -1,3 +1,10 @@
+> Status note (2026-12-08): notification preferences are now admin-managed in
+> `system_settings` (key `notification_preferences`) through
+> `/rbac/settings/notification-preferences`. The user-level `NotificationPreference`
+> model/table and `NotificationPreferenceView.vue` have been removed. References
+> below to those artifacts are historical and must be reworked before this change
+> is applied.
+
 ## Why
 
 The instance produces notifications, but they never leave it. A reviewer is told about a PR in the bell menu of a page they have to open anyway, and the people who need the news most — a release manager waiting on a tag, a product owner who has no account — are told nothing at all.

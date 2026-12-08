@@ -693,10 +693,9 @@ Request: GET /reviews?app_names=member,tv
 | `role` | RBAC roles | `id`, `name`, `description`, `permissions` (JSON) |
 | `user_role_assignment` | User-role mappings | `id`, `auth_user_id` (FK), `role_id` (FK), `resource_type`, `resource_id`, `is_delegated`, `delegator_id`, `delegation_status`, `expires_at` |
 | `notification` | User notifications | `id`, `user_id` (FK→user), `type`, `title`, `message`, `is_read`, `priority`, `channel` |
-| `notification_preference` | Per-user preferences | `id`, `user_id` (FK→user), `notification_type`, `channel_enabled`, `email_enabled`, `in_app_enabled`, `slack_enabled` |
 | `personal_access_token` | API tokens | `id`, `auth_user_id` (FK), `name`, `token_hash`, `prefix`, `expires_at`, `is_active` |
 | `audit_log` | Operation audit trail (BIGINT PK for high volume) | `id`, `auth_user_id` (FK), `action`, `resource_type`, `resource_id`, `old_values` (JSON), `new_values` (JSON), `ip_address`, `user_agent`, `request_method`, `request_path`, `response_status`, `execution_time_ms`, `error_message` |
-| `system_settings` | Runtime config | `id`, `setting_key`, `setting_value`, `description`, `is_active` |
+| `system_settings` | Runtime config, including admin-managed notification preferences under `notification_preferences` | `id`, `setting_key`, `setting_value`, `description`, `is_active` |
 | `organization_group` | Org hierarchy (Group → Team) | `id`, `name`, `parent_id` (self-ref FK), `type` (group/team), `description` |
 
 ### 6.3 Key Design Decisions
