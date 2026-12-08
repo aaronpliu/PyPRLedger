@@ -535,15 +535,15 @@ Request: GET /reviews?app_names=member,tv
 | FR-5.9.2 | Notification types: assignment, status_change, score, mention | P1 |
 | FR-5.9.3 | Priority levels: low, normal, high, urgent | P1 |
 | FR-5.9.4 | Channel support: in_app, email, slack | P2 |
-| FR-5.9.5 | Per-user notification preferences (enable/disable per type+channel) | P1 |
+| FR-5.9.5 | Admin-managed system-wide notification preferences (enable/disable email per type) | P1 |
 | FR-5.9.6 | Mark as read / mark all as read | P1 |
 | FR-5.9.7 | Notification retention with configurable expiry (default 30 days) | P2 |
 | FR-5.9.8 | Real-time delivery via SSE when client is connected | P1 |
 | FR-5.9.9 | Unread count endpoint for badge display | P1 |
 | FR-5.9.10 | Notification statistics (by priority, by type) | P1 |
 | FR-5.9.11 | Delete individual notifications | P1 |
-| FR-5.9.12 | Test notification endpoint for debugging | P2 |
-| FR-5.9.13 | Preferences updated per notification type (not bulk) | P1 |
+| FR-5.9.12 | Admin-only test notification endpoint for debugging | P2 |
+| FR-5.9.13 | Administrators configure preferences per notification type | P1 |
 
 ### 5.10 Real-Time Events (SSE)
 
