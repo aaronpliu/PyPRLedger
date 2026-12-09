@@ -1021,31 +1021,107 @@
 
         <el-divider />
 
-        <div v-loading="emailDeliveryLoading">
+        <div v-loading="emailDeliveryLoading" class="email-delivery">
           <div class="notification-preference-header">
             <h3>{{ t('admin.systemSettings.emailDelivery') }}</h3>
             <p>{{ t('admin.systemSettings.emailDeliveryDesc') }}</p>
           </div>
-          <p class="setting-description">
-            {{ t('admin.systemSettings.emailDeliveryPlaceholders') }}
-            <code>{{ emailDeliveryPlaceholders.join(', ') }}</code>
-          </p>
-          <p class="setting-description">
-            {{ t('admin.systemSettings.emailDeliveryHeaderPlaceholders') }}
-            <code>{{ emailDeliveryHeaderPlaceholderText }}</code>
-          </p>
-          <el-input
-            v-model="emailDeliveryDraft"
-            type="textarea"
-            :rows="18"
-            spellcheck="false"
-            data-test="email-delivery-editor"
-          />
-          <div class="notification-preference-actions">
-            <el-button @click="resetEmailDelivery">
+
+          <div class="email-delivery-tokens">
+            <span class="email-delivery-tokens__label">
+              {{ t('admin.systemSettings.emailDeliveryPlaceholders') }}
+            </span>
+            <code
+              v-for="name in emailDeliveryPlaceholders"
+              :key="name"
+              class="email-delivery-token"
+            >{{ emailDeliveryPlaceholderLabel(name) }}</code>
+          </div>
+          <div class="email-delivery-tokens">
+            <span class="email-delivery-tokens__label">
+              {{ t('admin.systemSettings.emailDeliveryHeaderPlaceholders') }}
+            </span>
+            <code
+              v-for="name in emailDeliveryHeaderPlaceholders"
+              :key="name"
+              class="email-delivery-token"
+            >{{ emailDeliveryPlaceholderLabel(name) }}</code>
+          </div>
+
+          <div
+            class="email-delivery-editor"
+            :class="{ 'email-delivery-editor--invalid': emailDeliveryJsonError }"
+          >
+            <div class="email-delivery-editor__bar">
+              <span class="email-delivery-editor__language">JSON</span>
+              <el-tag
+                v-if="emailDeliveryHasText && !emailDeliveryJsonError"
+                type="success"
+                size="small"
+                effect="plain"
+              >
+                {{ t('admin.systemSettings.emailDeliveryValid') }}
+              </el-tag>
+              <el-tag v-else-if="emailDeliveryJsonError" type="danger" size="small" effect="plain">
+                {{ t('admin.systemSettings.emailDeliveryInvalid') }}
+              </el-tag>
+              <el-tag v-if="emailDeliveryDirty" type="warning" size="small" effect="plain">
+                {{ t('admin.systemSettings.emailDeliveryUnsaved') }}
+              </el-tag>
+              <span v-if="emailDeliveryHasText" class="email-delivery-editor__meta">
+                {{
+                  t('admin.systemSettings.emailDeliveryLineCount', {
+                    count: emailDeliveryLineCount,
+                  })
+                }}
+              </span>
+            </div>
+            <el-input
+              v-model="emailDeliveryDraft"
+              type="textarea"
+              :rows="20"
+              :aria-label="t('admin.systemSettings.emailDelivery')"
+              spellcheck="false"
+              class="email-delivery-editor__input"
+              data-test="email-delivery-editor"
+            />
+            <p
+              v-if="emailDeliveryJsonError"
+              class="email-delivery-editor__error"
+              data-test="email-delivery-error"
+            >
+              {{ emailDeliveryJsonError }}
+            </p>
+          </div>
+
+          <div class="email-delivery-actions">
+            <el-button
+              :icon="MagicStick"
+              :disabled="!emailDeliveryHasText || !!emailDeliveryJsonError"
+              data-test="email-delivery-format"
+              @click="formatEmailDelivery"
+            >
+              {{ t('admin.systemSettings.emailDeliveryFormat') }}
+            </el-button>
+            <span class="email-delivery-actions__spacer" />
+            <el-button
+              type="danger"
+              plain
+              :icon="RefreshLeft"
+              :loading="emailDeliveryResetting"
+              data-test="email-delivery-reset"
+              @click="resetEmailDelivery"
+            >
               {{ t('admin.systemSettings.emailDeliveryReset') }}
             </el-button>
-            <el-button type="primary" :loading="emailDeliverySaving" @click="saveEmailDelivery">
+            <el-button
+              type="primary"
+              :icon="Check"
+              :loading="emailDeliverySaving"
+              :disabled="!emailDeliveryDirty || !!emailDeliveryJsonError"
+              data-test="email-delivery-save"
+              @click="saveEmailDelivery"
+            >
               {{ t('common.save') }}
             </el-button>
           </div>
@@ -1058,7 +1134,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Delete, Edit, Plus, VideoPlay } from '@element-plus/icons-vue'
+import { Check, Delete, Edit, MagicStick, Plus, RefreshLeft, VideoPlay } from '@element-plus/icons-vue'
 import { useI18n } from 'vue-i18n'
 import dayjs from 'dayjs'
 import { notificationsApi } from '@/api/notifications'
@@ -1282,14 +1358,49 @@ const notificationPreferencesSaving = ref(false)
 const testEmailSending = ref(false)
 
 const emailDeliveryDraft = ref('')
+const emailDeliverySaved = ref('')
 const emailDeliveryPlaceholders = ref<string[]>([])
 const emailDeliveryHeaderPlaceholders = ref<string[]>([])
 const emailDeliveryLoading = ref(false)
 const emailDeliverySaving = ref(false)
+const emailDeliveryResetting = ref(false)
 
-const emailDeliveryHeaderPlaceholderText = computed(() =>
-  emailDeliveryHeaderPlaceholders.value.map((name) => `{{${name}}}`).join(', ')
+const describeJsonError = (error: unknown, source: string): string => {
+  const message = error instanceof Error ? error.message : String(error)
+  const located = message.match(/line (\d+) column (\d+)/)
+  if (located) {
+    return t('admin.systemSettings.emailDeliveryErrorAt', {
+      line: Number(located[1]),
+      column: Number(located[2]),
+    })
+  }
+  const position = message.match(/position (\d+)/)
+  if (position) {
+    const offset = Math.min(Number(position[1]), source.length)
+    const before = source.slice(0, offset)
+    return t('admin.systemSettings.emailDeliveryErrorAt', {
+      line: before.split('\n').length,
+      column: offset - before.lastIndexOf('\n'),
+    })
+  }
+  return t('admin.systemSettings.emailDeliveryError', { message })
+}
+
+const emailDeliveryHasText = computed(() => emailDeliveryDraft.value.trim().length > 0)
+const emailDeliveryPlaceholderLabel = (name: string) => `{{${name}}}`
+const emailDeliveryDirty = computed(() => emailDeliveryDraft.value !== emailDeliverySaved.value)
+const emailDeliveryLineCount = computed(() =>
+  emailDeliveryHasText.value ? emailDeliveryDraft.value.split('\n').length : 0
 )
+const emailDeliveryJsonError = computed(() => {
+  if (!emailDeliveryHasText.value) return ''
+  try {
+    JSON.parse(emailDeliveryDraft.value)
+    return ''
+  } catch (error) {
+    return describeJsonError(error, emailDeliveryDraft.value)
+  }
+})
 
 const repositorySearch = ref('')
 
@@ -1728,7 +1839,9 @@ const saveNotificationPreferences = async () => {
 }
 
 const applyEmailDelivery = (config: EmailDeliverySettings) => {
-  emailDeliveryDraft.value = JSON.stringify(config.delivery, null, 2)
+  const formatted = JSON.stringify(config.delivery, null, 2)
+  emailDeliveryDraft.value = formatted
+  emailDeliverySaved.value = formatted
   emailDeliveryPlaceholders.value = config.placeholders
   emailDeliveryHeaderPlaceholders.value = config.header_placeholders
 }
@@ -1770,8 +1883,30 @@ const saveEmailDelivery = async () => {
   }
 }
 
+const formatEmailDelivery = () => {
+  try {
+    emailDeliveryDraft.value = JSON.stringify(JSON.parse(emailDeliveryDraft.value), null, 2)
+  } catch {
+    ElMessage.error(t('admin.systemSettings.emailDeliveryInvalidJson'))
+  }
+}
+
 const resetEmailDelivery = async () => {
-  emailDeliverySaving.value = true
+  try {
+    await ElMessageBox.confirm(
+      t('admin.systemSettings.emailDeliveryResetConfirm'),
+      t('admin.systemSettings.emailDeliveryReset'),
+      {
+        type: 'warning',
+        confirmButtonText: t('common.confirm'),
+        cancelButtonText: t('common.cancel'),
+      }
+    )
+  } catch {
+    return
+  }
+
+  emailDeliveryResetting.value = true
   try {
     applyEmailDelivery(await rbacApi.resetEmailDelivery())
     ElMessage.success(t('admin.systemSettings.emailDeliveryResetDone'))
@@ -1781,7 +1916,7 @@ const resetEmailDelivery = async () => {
       error.response?.data?.detail || t('admin.systemSettings.emailDeliverySaveFailed')
     )
   } finally {
-    emailDeliverySaving.value = false
+    emailDeliveryResetting.value = false
   }
 }
 
@@ -2142,5 +2277,112 @@ const loadConfluenceSettings = async () => {
   display: flex;
   gap: 8px;
   justify-content: flex-end;
+}
+
+.email-delivery-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+}
+
+.email-delivery-tokens + .email-delivery-tokens {
+  margin-bottom: 14px;
+}
+
+.email-delivery-tokens__label {
+  margin-right: 2px;
+}
+
+.email-delivery-token {
+  padding: 1px 6px;
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 4px;
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-regular);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
+.email-delivery-editor {
+  overflow: hidden;
+  border: 1px solid var(--el-border-color);
+  border-radius: 8px;
+  background: var(--el-fill-color-blank);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.email-delivery-editor:focus-within {
+  border-color: var(--el-color-primary);
+  box-shadow: 0 0 0 1px var(--el-color-primary);
+}
+
+.email-delivery-editor--invalid,
+.email-delivery-editor--invalid:focus-within {
+  border-color: var(--el-color-danger-light-3);
+  box-shadow: none;
+}
+
+.email-delivery-editor__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  background: var(--el-fill-color-light);
+}
+
+.email-delivery-editor__language {
+  color: var(--el-text-color-secondary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.email-delivery-editor__meta {
+  margin-left: auto;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+}
+
+.email-delivery-editor__input :deep(.el-textarea__inner) {
+  min-height: 360px;
+  padding: 12px 14px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  tab-size: 2;
+  resize: vertical;
+}
+
+.email-delivery-editor__error {
+  margin: 0;
+  padding: 8px 14px;
+  border-top: 1px solid var(--el-color-danger-light-7);
+  background: var(--el-color-danger-light-9);
+  color: var(--el-color-danger);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.email-delivery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.email-delivery-actions__spacer {
+  flex: 1;
 }
 </style>

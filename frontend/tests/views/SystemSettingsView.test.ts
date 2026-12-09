@@ -10,6 +10,7 @@ import {
   type ConfluenceResolvedTarget,
   type ConfluenceSettings,
   type ConfluenceTargetsPayload,
+  type EmailDeliverySettings,
   type NotificationPreferenceFlags,
 } from '@/api/rbac'
 import { notificationsApi } from '@/api/notifications'
@@ -37,6 +38,9 @@ vi.mock('@/api/rbac', async (importOriginal) => {
       updateConfluenceTargets: vi.fn(),
       getNotificationPreferences: vi.fn(),
       updateNotificationPreferences: vi.fn(),
+      getEmailDelivery: vi.fn(),
+      updateEmailDelivery: vi.fn(),
+      resetEmailDelivery: vi.fn(),
     },
   }
 })
@@ -67,6 +71,23 @@ function notificationFlags(patch: Partial<NotificationPreferenceFlags> = {}): No
   return {
     channel_enabled: true,
     email_enabled: true,
+    ...patch,
+  }
+}
+
+function emailDeliverySettings(
+  patch: Partial<EmailDeliverySettings> = {}
+): EmailDeliverySettings {
+  return {
+    delivery: {
+      url: 'https://mail.internal/generic/email',
+      method: 'POST',
+      payload: { subject: '{{subject}}' },
+    },
+    default_delivery: {},
+    placeholders: ['to', 'subject'],
+    header_placeholders: ['token'],
+    is_custom: false,
     ...patch,
   }
 }
@@ -102,6 +123,15 @@ async function mountView(banners: BannerItem[], confluence: ConfluenceSettings =
     projects: data.projects,
     repositories: data.repositories,
   }))
+
+  const emailDelivery = emailDeliverySettings()
+  vi.mocked(rbacApi.getEmailDelivery).mockResolvedValue(emailDelivery)
+  vi.mocked(rbacApi.updateEmailDelivery).mockImplementation(async (delivery) => ({
+    ...emailDelivery,
+    delivery,
+    is_custom: true,
+  }))
+  vi.mocked(rbacApi.resetEmailDelivery).mockResolvedValue(emailDelivery)
 
   const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: enMessages } })
   const wrapper = mount(SystemSettingsView, { global: { plugins: [ElementPlus, i18n] } })
@@ -768,5 +798,74 @@ describe('SystemSettingsView Confluence publishing targets', () => {
     expect(notificationsApi.sendTestNotification).toHaveBeenCalledWith(
       expect.objectContaining({ channel: 'email' })
     )
+  })
+})
+
+describe('SystemSettingsView email delivery', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    mountedWrappers.splice(0).forEach((wrapper) => wrapper.unmount())
+    vi.restoreAllMocks()
+  })
+
+  it('shows the saved call document as indented JSON', async () => {
+    const { wrapper } = await mountView([])
+    const editor = wrapper.find('[data-test="email-delivery-editor"]')
+
+    expect((editor.element as HTMLTextAreaElement).value).toBe(
+      JSON.stringify(emailDeliverySettings().delivery, null, 2)
+    )
+  })
+
+  it('reports invalid JSON and refuses to save it', async () => {
+    const { wrapper } = await mountView([])
+
+    await wrapper.find('[data-test="email-delivery-editor"]').setValue('{"url": }')
+    await flushPromises()
+
+    const error = wrapper.find('[data-test="email-delivery-error"]')
+    expect(error.exists()).toBe(true)
+    expect(error.text()).toContain('Invalid JSON')
+    expect(wrapper.find('[data-test="email-delivery-save"]').attributes('disabled')).toBeDefined()
+
+    await wrapper.find('[data-test="email-delivery-save"]').trigger('click')
+    await flushPromises()
+    expect(rbacApi.updateEmailDelivery).not.toHaveBeenCalled()
+  })
+
+  it('formats the draft in place', async () => {
+    const { wrapper } = await mountView([])
+    const editor = wrapper.find('[data-test="email-delivery-editor"]')
+
+    await editor.setValue('{"url":"https://example.test","method":"POST"}')
+    await wrapper.find('[data-test="email-delivery-format"]').trigger('click')
+
+    expect((editor.element as HTMLTextAreaElement).value).toBe(
+      JSON.stringify({ url: 'https://example.test', method: 'POST' }, null, 2)
+    )
+  })
+
+  it('asks before restoring the environment defaults', async () => {
+    const confirm = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as any)
+    const { wrapper } = await mountView([])
+
+    await wrapper.find('[data-test="email-delivery-reset"]').trigger('click')
+    await flushPromises()
+
+    expect(confirm).toHaveBeenCalled()
+    expect(rbacApi.resetEmailDelivery).toHaveBeenCalled()
+  })
+
+  it('leaves the saved document alone when the restore is dismissed', async () => {
+    vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('dismissed')
+    const { wrapper } = await mountView([])
+
+    await wrapper.find('[data-test="email-delivery-reset"]').trigger('click')
+    await flushPromises()
+
+    expect(rbacApi.resetEmailDelivery).not.toHaveBeenCalled()
   })
 })

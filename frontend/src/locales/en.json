@@ -966,7 +966,15 @@
       "emailDeliveryResetDone": "Restored: the call follows EMAIL_API_* again",
       "emailDeliveryInvalidJson": "The delivery document is not valid JSON",
       "emailDeliveryLoadFailed": "Could not load the email delivery settings",
-      "emailDeliverySaveFailed": "Could not save the email delivery settings"
+      "emailDeliverySaveFailed": "Could not save the email delivery settings",
+      "emailDeliveryFormat": "Format JSON",
+      "emailDeliveryValid": "Valid JSON",
+      "emailDeliveryInvalid": "Invalid JSON",
+      "emailDeliveryUnsaved": "Unsaved changes",
+      "emailDeliveryLineCount": "{count} lines",
+      "emailDeliveryErrorAt": "Invalid JSON at line {line}, column {column}",
+      "emailDeliveryError": "Invalid JSON: {message}",
+      "emailDeliveryResetConfirm": "This deletes the saved call document and replaces the editor with the environment defaults, so every field follows EMAIL_API_* again. Continue?"
     },
     "git_user_management": "Git User Management",
     "add_git_user": "Add Git User",

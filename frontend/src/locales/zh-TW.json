@@ -966,7 +966,15 @@
       "emailDeliveryResetDone": "已還原：呼叫重新跟隨 EMAIL_API_*",
       "emailDeliveryInvalidJson": "投遞設定不是合法的 JSON",
       "emailDeliveryLoadFailed": "載入郵件投遞設定失敗",
-      "emailDeliverySaveFailed": "儲存郵件投遞設定失敗"
+      "emailDeliverySaveFailed": "儲存郵件投遞設定失敗",
+      "emailDeliveryFormat": "格式化 JSON",
+      "emailDeliveryValid": "JSON 有效",
+      "emailDeliveryInvalid": "JSON 無效",
+      "emailDeliveryUnsaved": "有未儲存的變更",
+      "emailDeliveryLineCount": "{count} 行",
+      "emailDeliveryErrorAt": "JSON 在第 {line} 行第 {column} 列無效",
+      "emailDeliveryError": "JSON 無效：{message}",
+      "emailDeliveryResetConfirm": "這會刪除已儲存的呼叫文件，並以環境預設值取代編輯器中的內容，所有欄位將重新跟隨 EMAIL_API_* 環境變數。是否繼續？"
     },
     "git_user_management": "Git 使用者管理",
     "add_git_user": "新增 Git 使用者",

@@ -966,7 +966,15 @@
       "emailDeliveryResetDone": "已恢复：调用重新跟随 EMAIL_API_*",
       "emailDeliveryInvalidJson": "投递配置不是合法的 JSON",
       "emailDeliveryLoadFailed": "加载邮件投递配置失败",
-      "emailDeliverySaveFailed": "保存邮件投递配置失败"
+      "emailDeliverySaveFailed": "保存邮件投递配置失败",
+      "emailDeliveryFormat": "格式化 JSON",
+      "emailDeliveryValid": "JSON 有效",
+      "emailDeliveryInvalid": "JSON 无效",
+      "emailDeliveryUnsaved": "有未保存的更改",
+      "emailDeliveryLineCount": "{count} 行",
+      "emailDeliveryErrorAt": "JSON 在第 {line} 行第 {column} 列无效",
+      "emailDeliveryError": "JSON 无效：{message}",
+      "emailDeliveryResetConfirm": "这会删除已保存的调用文档，并用环境默认值替换编辑器中的内容，所有字段将重新跟随 EMAIL_API_* 环境变量。是否继续？"
     },
     "git_user_management": "Git 用户管理",
     "add_git_user": "添加 Git 用户",
