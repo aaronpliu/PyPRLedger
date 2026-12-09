@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.46.0] - 2026-12-09
+
+**Backend Version**: 1.46.0
+**Frontend Version**: 1.43.0
+
+### Added
+- The HTTP email provider's call document is now edited at runtime instead of in code. URL, method, headers, payload and timeout live in the `email_delivery` system setting under `/myadmin/settings`, every field optional and falling back to its environment value, so a deployment can retarget the gateway without a rebuild. `{{token}}` resolves `EMAIL_API_TOKEN` at send time and is never stored or returned, and the payload placeholders are a closed set validated on save
+- The Email Delivery editor reports JSON validity in its status bar with line and column, offers Format JSON, and marks unsaved changes. It shows whether the document is the environment default or a saved configuration, and Reset asks for confirmation and deletes the stored row rather than pinning today's defaults
+
+### Fixed
+- Notifications claimed `channel="email"` even when no email left the system. The stored channel now reflects what actually reached the reader: with the type's email switch off, no recipient address, or no configured provider the row is created as `in_app`, and only a deliverable email is recorded as `email`
+- Review assignment, review completion, delegation expiry, PAT expiry and system alerts each send their own subject and body through the configured gateway, rather than sharing one generic message
+
+### Changed
+- Notification preference defaults and the admin API now expose only the per-type email switch. The retired `in_app_enabled`, `slack_enabled` and `channel_enabled` keys are gone from the backend schema, the frontend types and the settings page; legacy payloads that still carry them keep loading, and email gating reads `email_enabled` alone
+
+### Documentation
+- The notification configuration guide documents the runtime-editable call document, the placeholder set and the `in_app` fallback, and marks Slack as planned rather than implemented. The OpenSpec `email-delivery` spec records the new requirements
+
+---
+
 ## [1.45.0] - 2026-12-08
 
 **Backend Version**: 1.45.0
