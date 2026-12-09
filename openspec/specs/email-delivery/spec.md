@@ -69,7 +69,8 @@ Creating a notification MUST succeed even when outbound email delivery fails, be
 
 #### Scenario: Email provider is skipped
 - **WHEN** a notification with `channel="email"` is created and no provider is configured
-- **THEN** the in-app notification row SHALL still be created
+- **THEN** the notification row SHALL be created with `channel="in_app"`
+- **AND** no outbound attempt SHALL be made
 - **AND** a skip warning SHALL be logged
 
 ### Requirement: HTTP calls are bounded and safe
@@ -90,3 +91,68 @@ The HTTP API provider MUST use a configured timeout, MUST NOT follow redirects, 
 - **WHEN** the API responds with a redirect
 - **THEN** the provider SHALL treat it as a failed delivery
 - **AND** SHALL NOT follow the redirect
+
+### Requirement: The gateway call is an administrator-edited document
+
+The HTTP email call's URL, method, headers, JSON body and timeout MUST be stored as a system setting and MUST be editable at runtime. The environment MUST supply the defaults, the token a header placeholder reads, and the sender identity. A saved document MUST win field by field over the environment.
+
+#### Scenario: A saved call document is used
+- **WHEN** an administrator saves a document with a new url, method, headers and payload
+- **THEN** subsequent deliveries SHALL use those values
+- **AND** no code change or restart SHALL be required
+
+#### Scenario: The saved document omits a field
+- **WHEN** the saved document omits `url` or `timeout_seconds`
+- **THEN** `EMAIL_API_URL` and `EMAIL_API_TIMEOUT_SECONDS` SHALL supply them
+- **AND** the API response SHALL show the resolved value
+
+#### Scenario: The saved document is removed
+- **WHEN** the saved document is deleted
+- **THEN** every field SHALL follow the environment again
+- **AND** the deletion SHALL NOT write a copy of the current defaults
+
+#### Scenario: A malformed document is saved
+- **WHEN** the url is not http(s), the method is not POST/PUT/PATCH, a header name is unusable, a body placeholder is unknown or malformed, or the timeout is outside 1-60 seconds
+- **THEN** the save SHALL be rejected
+- **AND** the stored document SHALL be left untouched
+
+#### Scenario: The token stays out of storage and responses
+- **WHEN** a header contains `{{token}}`
+- **THEN** its value SHALL be `EMAIL_API_TOKEN` at send time
+- **AND** the token SHALL NOT appear in the stored document or any API response
+
+### Requirement: The JSON body is filled from a closed placeholder set
+
+The body MUST use only the documented placeholders. A value that is exactly one placeholder MUST keep the placeholder's native type; a placeholder embedded in a longer string MUST be substituted as text.
+
+#### Scenario: A list-valued placeholder
+- **WHEN** `Base64Attachments` is `{{attachments_json}}`
+- **THEN** the posted value SHALL be a JSON array
+
+#### Scenario: Message content cannot introduce a placeholder
+- **WHEN** a notification's title or message contains placeholder syntax
+- **THEN** it SHALL be sent as text
+- **AND** SHALL NOT be expanded
+
+### Requirement: Only a deliverable email is stored as email
+
+When a notification requests email, the system MUST store it with `channel="email"` only if the type's email switch is enabled, the recipient has an address, and at least one provider is configured. Otherwise the notification MUST still be created and MUST be stored with `channel="in_app"`. All five supported notification types MUST request email.
+
+#### Scenario: The type's email switch is off
+- **WHEN** a `review_assigned` notification requests email and the switch is disabled
+- **THEN** the notification SHALL be created with `channel="in_app"`
+- **AND** no outbound email SHALL be attempted
+
+#### Scenario: The recipient has no address
+- **WHEN** the recipient has no usable address
+- **THEN** the notification SHALL be stored with `channel="in_app"`
+
+#### Scenario: No provider is configured
+- **WHEN** neither SMTP nor the HTTP API is configured
+- **THEN** the notification SHALL be stored with `channel="in_app"`
+- **AND** no outbound attempt SHALL be made
+
+#### Scenario: A deliverable email
+- **WHEN** the switch is enabled, the recipient has an address, and a provider is configured
+- **THEN** the notification SHALL be stored with `channel="email"`
+- **AND** delivery SHALL remain asynchronous and SHALL NOT block the caller

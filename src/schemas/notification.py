@@ -18,23 +18,18 @@ NOTIFICATION_PREFERENCE_TYPES: tuple[str, ...] = (
 
 NOTIFICATION_PREFERENCE_DEFAULTS: dict[str, dict[str, bool]] = {
     "review_assigned": {
-        "channel_enabled": True,
         "email_enabled": True,
     },
     "review_completed": {
-        "channel_enabled": True,
         "email_enabled": True,
     },
     "delegation_expiry": {
-        "channel_enabled": True,
         "email_enabled": True,
     },
     "pat_expiry": {
-        "channel_enabled": True,
         "email_enabled": True,
     },
     "system_alert": {
-        "channel_enabled": True,
         "email_enabled": True,
     },
 }
@@ -132,7 +127,6 @@ class NotificationStats(BaseModel):
 class AdminNotificationPreference(BaseModel):
     """Admin-managed channel switches for one notification type"""
 
-    channel_enabled: bool = True
     email_enabled: bool = True
 
 

@@ -9,7 +9,7 @@ This guide explains how to configure the notification system and email delivery 
 The notification system supports multiple delivery channels:
 - ✅ **In-App Notifications** (default, always enabled)
 - 📧 **Email Notifications** (SMTP first, otherwise an internal HTTP email API)
-- 💬 **Slack Notifications** (requires webhook configuration)
+- 💬 **Slack Notifications** (planned; no sender is implemented yet)
 
 ---
 
@@ -112,7 +112,11 @@ SMTP_USE_SSL=False
 
 ---
 
-### **3. Slack Integration**
+### **3. Slack Integration** (planned, not implemented)
+
+No Slack sender exists yet, so the settings in this section are reserved and
+deliver nothing. The steps below are the intended setup, kept for when the
+sender lands.
 
 To enable Slack notifications, create a webhook:
 
@@ -304,7 +308,7 @@ If successful, you'll see the message in your Slack channel.
 |---------|--------|-------|
 | In-App Notifications | ✅ Working | Default, no config needed |
 | Email Notifications | ✅ Working | SMTP first, otherwise configured HTTP API |
-| Slack Notifications | ⏳ Ready | Requires webhook config |
+| Slack Notifications | ⏳ Planned | No sender yet; `SLACK_*` settings are reserved |
 | Daily Digest | ⏳ Planned | Future enhancement |
 | Browser Push | ⏳ Planned | Future enhancement |
 
@@ -318,11 +322,11 @@ Email notifications are sent when a notification is created with `channel="email
 2. HTTP API when SMTP is not configured and `EMAIL_API_URL` is set.
 3. No outbound delivery when neither is configured; a warning is logged.
 
-An email that is disabled by the admin preference for its type, or that has no
-address to go to, is still written as a notification: it is stored and returned
-with `channel="in_app"`, and the created-notification metric counts `in_app`.
-The record therefore reports the channel that actually reached the user, never
-a delivery that was refused.
+An email that is disabled by the admin preference for its type, that has no
+address to go to, or that has no configured provider is still written as a
+notification: it is stored and returned with `channel="in_app"`, and the
+created-notification metric counts `in_app`. The record therefore reports the
+channel that actually reached the user, never a delivery that was refused.
 
 All five notification types request email, each with its own subject and body:
 
@@ -419,7 +423,7 @@ SLACK_ENABLED=False
 
 ### **Production**
 ```bash
-# Full email and Slack integration
+# Full email integration (Slack settings are reserved until a sender exists)
 NOTIFICATION_RETENTION_DAYS=90
 NOTIFICATION_MAX_PER_DAY=200
 

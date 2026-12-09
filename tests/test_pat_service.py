@@ -124,7 +124,8 @@ async def test_validate_handles_naive_expires_at(db_session: AsyncSession) -> No
     assert await service.validate_token(expired_raw) is None
 
 
-async def test_notify_expiring_tokens_is_idempotent(db_session: AsyncSession) -> None:
+async def test_notify_expiring_tokens_is_idempotent(db_session: AsyncSession, monkeypatch) -> None:
+    monkeypatch.setattr("src.services.notification_service.smtp_configured", lambda: True)
     now = get_current_time()
     db_session.add(
         AuthUser(

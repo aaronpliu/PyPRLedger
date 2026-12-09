@@ -967,6 +967,8 @@
       "emailDeliveryInvalidJson": "The delivery document is not valid JSON",
       "emailDeliveryLoadFailed": "Could not load the email delivery settings",
       "emailDeliverySaveFailed": "Could not save the email delivery settings",
+      "emailDeliveryFromEnv": "Environment defaults",
+      "emailDeliveryCustom": "Saved configuration",
       "emailDeliveryFormat": "Format JSON",
       "emailDeliveryValid": "Valid JSON",
       "emailDeliveryInvalid": "Invalid JSON",

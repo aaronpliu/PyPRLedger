@@ -967,6 +967,8 @@
       "emailDeliveryInvalidJson": "投遞設定不是合法的 JSON",
       "emailDeliveryLoadFailed": "載入郵件投遞設定失敗",
       "emailDeliverySaveFailed": "儲存郵件投遞設定失敗",
+      "emailDeliveryFromEnv": "跟隨環境預設",
+      "emailDeliveryCustom": "已儲存的設定",
       "emailDeliveryFormat": "格式化 JSON",
       "emailDeliveryValid": "JSON 有效",
       "emailDeliveryInvalid": "JSON 無效",

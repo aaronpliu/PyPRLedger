@@ -26,6 +26,7 @@ from src.schemas.notification import (
     parse_notification_preferences,
 )
 from src.services.email.delivery import load_delivery_config
+from src.services.email.factory import api_configured, smtp_configured
 from src.services.email.models import EmailMessage
 from src.services.email.service import EmailService
 from src.services.sse_broker import NOTIFICATION_CHANNEL
@@ -58,6 +59,8 @@ class NotificationService:
         email_requested = notification_data.channel == "email"
         email_recipient: str | None = None
         email_allowed = True
+        email_deliverable = True
+        delivery: dict[str, Any] = {}
         if email_requested:
             try:
                 # Local import keeps the notification module independent of the
@@ -71,7 +74,7 @@ class NotificationService:
                 )
                 preferences = parse_notification_preferences(stored)
                 flags = preferences.get(notification_data.type)
-                if flags and (not flags["channel_enabled"] or not flags["email_enabled"]):
+                if flags and not flags["email_enabled"]:
                     email_allowed = False
             except Exception as e:
                 logger.warning(
@@ -84,12 +87,16 @@ class NotificationService:
                 )
             if email_allowed:
                 email_recipient = await self._resolve_recipient_email(db, notification_data.user_id)
+            if email_recipient:
+                delivery = await self._load_email_delivery(db)
+                if not (smtp_configured() or api_configured(delivery)):
+                    email_deliverable = False
 
-        # An email a preference refused, or one with no address to go to, is
-        # still an in-app notification; the stored channel must not claim a
-        # delivery that never happened.
+        # An email a preference refused, one with no address to go to, or one
+        # this deployment has no provider for is still an in-app notification;
+        # the stored channel must not claim a delivery that never happened.
         channel = notification_data.channel
-        if email_requested and (not email_allowed or not email_recipient):
+        if email_requested and (not email_allowed or not email_recipient or not email_deliverable):
             channel = "in_app"
 
         # Calculate expiration date
@@ -138,18 +145,23 @@ class NotificationService:
                     "Email notification skipped by preference",
                     extra={"user": notification_data.user_id, "type": notification_data.type},
                 )
-            elif email_recipient:
-                delivery = await self._load_email_delivery(db)
-                self._schedule_email(
-                    notification_data.model_copy(deep=True),
-                    email_recipient,
-                    delivery,
-                )
-            else:
+            elif not email_recipient:
                 self.metrics.increment_email_skipped()
                 logger.warning(
                     "Email notification skipped: user has no email address",
                     extra={"user": notification_data.user_id, "type": notification_data.type},
+                )
+            elif not email_deliverable:
+                self.metrics.increment_email_skipped()
+                logger.warning(
+                    "Email notification skipped: no provider configured",
+                    extra={"user": notification_data.user_id, "type": notification_data.type},
+                )
+            else:
+                self._schedule_email(
+                    notification_data.model_copy(deep=True),
+                    email_recipient,
+                    delivery,
                 )
 
         return NotificationResponse.model_validate(notification)

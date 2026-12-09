@@ -664,3 +664,26 @@ class TestAssignmentSource:
         )
 
         assert assignment.to_dict()["assignment_source"] == "manual"
+
+
+class TestAssignmentNotification:
+    """An auto-assigned reviewer is emailed, not only told in the app"""
+
+    @pytest.mark.asyncio
+    async def test_the_assignment_notification_requests_email(self, auto_service):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+
+        notification_service = AsyncMock()
+        auto_service._notification_service = notification_service
+        review_base = SimpleNamespace(
+            pull_request_id=42,
+            project_key="PROJ-A",
+            repository_slug="frontend-store",
+        )
+
+        await auto_service._dispatch_assignment_notification(None, "alice", review_base)
+
+        sent = notification_service.create_notification.await_args.kwargs["notification_data"]
+        assert sent.type == "review_assigned"
+        assert sent.channel == "email"

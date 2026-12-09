@@ -69,7 +69,6 @@ function banner(patch: Partial<BannerItem> = {}): BannerItem {
 
 function notificationFlags(patch: Partial<NotificationPreferenceFlags> = {}): NotificationPreferenceFlags {
   return {
-    channel_enabled: true,
     email_enabled: true,
     ...patch,
   }
@@ -818,6 +817,7 @@ describe('SystemSettingsView email delivery', () => {
     expect((editor.element as HTMLTextAreaElement).value).toBe(
       JSON.stringify(emailDeliverySettings().delivery, null, 2)
     )
+    expect(wrapper.text()).toContain(messages.emailDeliveryFromEnv)
   })
 
   it('reports invalid JSON and refuses to save it', async () => {
@@ -834,6 +834,19 @@ describe('SystemSettingsView email delivery', () => {
     await wrapper.find('[data-test="email-delivery-save"]').trigger('click')
     await flushPromises()
     expect(rbacApi.updateEmailDelivery).not.toHaveBeenCalled()
+  })
+
+  it('saves the draft and reports it as the saved configuration', async () => {
+    const { wrapper } = await mountView([])
+
+    await wrapper
+      .find('[data-test="email-delivery-editor"]')
+      .setValue('{"url":"https://example.test"}')
+    await wrapper.find('[data-test="email-delivery-save"]').trigger('click')
+    await flushPromises()
+
+    expect(rbacApi.updateEmailDelivery).toHaveBeenCalledWith({ url: 'https://example.test' })
+    expect(wrapper.text()).toContain(messages.emailDeliveryCustom)
   })
 
   it('formats the draft in place', async () => {

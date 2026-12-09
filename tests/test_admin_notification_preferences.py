@@ -73,7 +73,6 @@ async def test_admin_can_read_and_replace_global_preferences(preferences_client)
     payload = {
         "preferences": {
             "pat_expiry": {
-                "channel_enabled": True,
                 "email_enabled": False,
             }
         }

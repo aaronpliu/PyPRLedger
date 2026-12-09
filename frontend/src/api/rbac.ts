@@ -57,7 +57,6 @@ export interface NotificationPreferenceType {
 }
 
 export interface NotificationPreferenceFlags {
-  channel_enabled: boolean
   email_enabled: boolean
 }
 

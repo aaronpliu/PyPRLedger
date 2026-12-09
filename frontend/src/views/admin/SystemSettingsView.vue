@@ -1054,6 +1054,13 @@
           >
             <div class="email-delivery-editor__bar">
               <span class="email-delivery-editor__language">JSON</span>
+              <el-tag size="small" effect="plain" type="info">
+                {{
+                  emailDeliveryIsCustom
+                    ? t('admin.systemSettings.emailDeliveryCustom')
+                    : t('admin.systemSettings.emailDeliveryFromEnv')
+                }}
+              </el-tag>
               <el-tag
                 v-if="emailDeliveryHasText && !emailDeliveryJsonError"
                 type="success"
@@ -1359,6 +1366,7 @@ const testEmailSending = ref(false)
 
 const emailDeliveryDraft = ref('')
 const emailDeliverySaved = ref('')
+const emailDeliveryIsCustom = ref(false)
 const emailDeliveryPlaceholders = ref<string[]>([])
 const emailDeliveryHeaderPlaceholders = ref<string[]>([])
 const emailDeliveryLoading = ref(false)
@@ -1842,6 +1850,7 @@ const applyEmailDelivery = (config: EmailDeliverySettings) => {
   const formatted = JSON.stringify(config.delivery, null, 2)
   emailDeliveryDraft.value = formatted
   emailDeliverySaved.value = formatted
+  emailDeliveryIsCustom.value = config.is_custom
   emailDeliveryPlaceholders.value = config.placeholders
   emailDeliveryHeaderPlaceholders.value = config.header_placeholders
 }

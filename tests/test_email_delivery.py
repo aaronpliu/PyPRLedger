@@ -30,6 +30,11 @@ from src.services.notification_service import NotificationService
 from src.utils.metrics import MetricsCollector
 
 
+@pytest.fixture(autouse=True)
+def _email_provider_configured(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("src.services.notification_service.smtp_configured", lambda: True)
+
+
 def test_smtp_takes_priority(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "SMTP_HOST", "smtp.internal")
     monkeypatch.setattr(settings, "EMAIL_FROM", "no-reply@x.com")
@@ -336,6 +341,47 @@ async def test_email_notification_without_an_address_stays_in_app(
             type="test_email",
             title="Test email",
             message="This is a test message",
+            channel="email",
+        ),
+    )
+
+    if service._email_tasks:
+        await asyncio.gather(*service._email_tasks)
+
+    assert result.channel == "in_app"
+    send.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_email_notification_without_a_provider_stays_in_app(
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db_session.add(
+        User(
+            user_id=11,
+            username="no_provider",
+            display_name="No Provider",
+            email_address="no_provider@x.com",
+        )
+    )
+    await db_session.flush()
+
+    service = NotificationService(metrics=MetricsCollector(registry=CollectorRegistry()))
+    send = AsyncMock()
+    monkeypatch.setattr(service.email_service, "send", send)
+    monkeypatch.setattr("src.services.notification_service.smtp_configured", lambda: False)
+    monkeypatch.setattr(
+        "src.services.notification_service.api_configured", lambda _delivery=None: False
+    )
+
+    result = await service.create_notification(
+        db_session,
+        NotificationCreate(
+            user_id="no_provider",
+            type="review_assigned",
+            title="Review assigned",
+            message="PR #4 is waiting",
             channel="email",
         ),
     )
