@@ -91,6 +91,33 @@ def setup_logging(config_path: str | None = None, env_file: str | None = None) -
     logging.config.dictConfig(config)
 
 
+# A setting whose name says it holds a credential is written to the audit log
+# masked. The log is copied, shipped and read far more widely than the database
+# the value belongs to, and a saved key has to stay readable only in the store.
+SECRET_SETTING_MARKERS: tuple[str, ...] = (
+    "api_key",
+    "secret",
+    "password",
+    "token",
+    "credential",
+)
+
+REDACTED = "*****"
+
+
+def redact_setting_value(setting_key: str, value: str) -> str:
+    """``value`` as it may be logged: masked when ``setting_key`` names a credential.
+
+    An empty value stays empty, so a cleared setting reads as cleared rather
+    than as one that was set to a hidden value.
+    """
+    if not value:
+        return value
+    if any(marker in setting_key.lower() for marker in SECRET_SETTING_MARKERS):
+        return REDACTED
+    return value
+
+
 def get_logger(name: str) -> logging.Logger:
     """
     Get a logger instance with the specified name.
