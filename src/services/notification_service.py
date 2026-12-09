@@ -12,6 +12,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.config import settings
+from src.models.auth_user import AuthUser
 from src.models.notification import Notification
 from src.models.user import User
 from src.schemas.notification import (
@@ -79,10 +80,7 @@ class NotificationService:
                     },
                 )
             if email_allowed:
-                result = await db.execute(
-                    select(User.email_address).where(User.username == notification_data.user_id)
-                )
-                email_recipient = result.scalar_one_or_none()
+                email_recipient = await self._resolve_recipient_email(db, notification_data.user_id)
 
         # Calculate expiration date
         expires_at = datetime.now() + timedelta(days=settings.NOTIFICATION_RETENTION_DAYS)
@@ -145,6 +143,21 @@ class NotificationService:
         task = asyncio.create_task(self._send_notification_email(notification_data, recipient))
         self._email_tasks.add(task)
         task.add_done_callback(self._email_tasks.discard)
+
+    async def _resolve_recipient_email(self, db: AsyncSession, username: str) -> str | None:
+        """The recipient may be a business user or a login account with neither.
+
+        Business users carry the address the providers gave us, so they win.
+        A login account that was never synced from a provider still has an
+        address of its own, and that is the only one the account holder can use.
+        """
+        result = await db.execute(select(User.email_address).where(User.username == username))
+        address = result.scalar_one_or_none()
+        if address:
+            return address
+
+        result = await db.execute(select(AuthUser.email).where(AuthUser.username == username))
+        return result.scalar_one_or_none()
 
     async def _send_notification_email(
         self,

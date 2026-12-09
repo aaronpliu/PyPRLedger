@@ -3,43 +3,38 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     Boolean,
     DateTime,
     Enum,
-    ForeignKey,
     Index,
     Integer,
     String,
     Text,
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column
 
 from src.core.database import Base
 from src.utils.timezone import get_current_time
 
 
-if TYPE_CHECKING:
-    from src.models.user import User
-
-
 class Notification(Base):
-    """Notification model for storing user notifications"""
+    """A message addressed to one username.
+
+    ``user_id`` is a username but deliberately not a foreign key: recipients
+    come from two identity spaces - business users synced from the git
+    providers, and login accounts (``auth_user``) that may never have been
+    synced - and one constraint on ``user`` cannot admit both.
+    """
 
     __tablename__ = "notification"
 
     # Primary key
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
 
-    # Foreign key to user
-    user_id: Mapped[str] = mapped_column(
-        String(64),
-        ForeignKey("user.username", ondelete="CASCADE"),
-        nullable=False,
-        index=True,
-    )
+    # Recipient username (business user or login account)
+    user_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
 
     # Notification content
     type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
@@ -69,9 +64,6 @@ class Notification(Base):
     )
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-
-    # Relationships
-    user: Mapped[User] = relationship("User", back_populates="notifications")
 
     # Indexes
     __table_args__ = (

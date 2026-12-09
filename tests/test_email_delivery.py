@@ -9,6 +9,7 @@ from prometheus_client import CollectorRegistry
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.config import settings
+from src.models.auth_user import AuthUser
 from src.models.system_setting import SystemSetting
 from src.models.user import User
 from src.schemas.notification import (
@@ -228,6 +229,38 @@ def test_test_notification_request_accepts_email_channel() -> None:
     request = NotificationRequestSchema(channel="email")
 
     assert request.channel == "email"
+
+
+@pytest.mark.asyncio
+async def test_email_notification_falls_back_to_the_login_account_address(
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db_session.add(
+        AuthUser(username="login_only", email="login_only@x.com", password_hash="hashed")
+    )
+    await db_session.flush()
+
+    service = NotificationService(metrics=MetricsCollector(registry=CollectorRegistry()))
+    send = AsyncMock()
+    monkeypatch.setattr(service.email_service, "send", send)
+
+    await service.create_notification(
+        db_session,
+        NotificationCreate(
+            user_id="login_only",
+            type="test_email",
+            title="Test email",
+            message="This is a test message",
+            channel="email",
+        ),
+    )
+
+    if service._email_tasks:
+        await asyncio.gather(*service._email_tasks)
+
+    send.assert_awaited_once()
+    assert send.await_args.args[0].recipients == ["login_only@x.com"]
 
 
 @pytest.mark.asyncio

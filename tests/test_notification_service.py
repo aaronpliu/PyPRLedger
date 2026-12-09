@@ -1,8 +1,12 @@
 """Tests for notification service"""
 
+import asyncio
+from unittest.mock import AsyncMock
+
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.models.notification import Notification
 from src.schemas.notification import (
     NOTIFICATION_PREFERENCE_TYPES,
     NotificationCreate,
@@ -271,3 +275,35 @@ def test_admin_preference_defaults_cover_every_supported_type() -> None:
 
     assert tuple(preferences) == NOTIFICATION_PREFERENCE_TYPES
     assert preferences["pat_expiry"]["email_enabled"] is True
+
+
+def test_recipient_username_is_not_a_business_user_foreign_key() -> None:
+    """The column addresses a login account as well as a provider-synced user.
+
+    MySQL rejected a recipient that only existed in ``auth_user`` while the
+    column carried a foreign key to ``user``.
+    """
+    assert not Notification.__table__.c.user_id.foreign_keys
+
+
+@pytest.mark.asyncio
+async def test_login_account_with_no_business_user_can_receive(db_session: AsyncSession):
+    """An admin never synced from a provider still gets their own message."""
+    service = NotificationService()
+    service.email_service.send = AsyncMock()
+
+    result = await service.create_notification(
+        db_session,
+        NotificationCreate(
+            user_id="unlinked_admin",
+            type="test_email",
+            title="Test email",
+            message="This is a test message",
+            channel="email",
+        ),
+    )
+
+    if service._email_tasks:
+        await asyncio.gather(*service._email_tasks)
+
+    assert result.user_id == "unlinked_admin"
