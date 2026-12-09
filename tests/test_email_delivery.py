@@ -140,7 +140,9 @@ async def test_api_provider_does_not_retry_client_error(monkeypatch: pytest.Monk
 
 @pytest.mark.asyncio
 async def test_email_service_skips_without_provider(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("src.services.email.service.get_email_provider", lambda: None)
+    monkeypatch.setattr(
+        "src.services.email.service.get_email_provider", lambda _payload_template=None: None
+    )
     service = EmailService(metrics=MetricsCollector(registry=CollectorRegistry()))
 
     result = await service.send(
@@ -304,5 +306,126 @@ async def test_email_notification_respects_admin_preference(
     if service._email_tasks:
         await asyncio.gather(*service._email_tasks)
 
-    assert result.channel == "email"
+    assert result.channel == "in_app"
     send.assert_not_awaited()
+    assert (
+        service.metrics.registry.get_sample_value(
+            "notification_created_total",
+            {"type": "review_assigned", "priority": "normal", "channel": "in_app"},
+        )
+        == 1
+    )
+
+
+@pytest.mark.asyncio
+async def test_email_notification_without_an_address_stays_in_app(
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db_session.add(AuthUser(username="no_address", email=None, password_hash="hashed"))
+    await db_session.flush()
+
+    service = NotificationService(metrics=MetricsCollector(registry=CollectorRegistry()))
+    send = AsyncMock()
+    monkeypatch.setattr(service.email_service, "send", send)
+
+    result = await service.create_notification(
+        db_session,
+        NotificationCreate(
+            user_id="no_address",
+            type="test_email",
+            title="Test email",
+            message="This is a test message",
+            channel="email",
+        ),
+    )
+
+    if service._email_tasks:
+        await asyncio.gather(*service._email_tasks)
+
+    assert result.channel == "in_app"
+    send.assert_not_awaited()
+
+
+SCENARIO_EMAILS = [
+    (
+        "review_assigned",
+        "New Review Assigned: PR #42",
+        "You have been assigned to review PR #42 in PROJ/repo",
+    ),
+    (
+        "review_completed",
+        "Review Completed: PR #42",
+        "bob has completed their review of PR #42 in PROJ/repo",
+    ),
+    (
+        "delegation_expiry",
+        "Delegation expiring: review_admin",
+        (
+            "The review_admin role delegated to you by alice expires at "
+            "2026-12-31. Ask alice to extend it if you still need access."
+        ),
+    ),
+    (
+        "pat_expiry",
+        "Personal access token expiring",
+        "Token 'ci' expires in 3 days. Rotate it in Personal Access Tokens.",
+    ),
+    (
+        "system_alert",
+        "AI review failed: PR #42",
+        (
+            "AI review ingestion failed for PR #42 in PROJ/repo: timeout. "
+            "The raw record was saved and can be retried from Failed Review Records."
+        ),
+    ),
+]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("notification_type", "title", "message"),
+    SCENARIO_EMAILS,
+    ids=[case[0] for case in SCENARIO_EMAILS],
+)
+async def test_each_scenario_emails_its_own_subject_and_body(
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    notification_type: str,
+    title: str,
+    message: str,
+) -> None:
+    db_session.add(
+        User(
+            user_id=10,
+            username="scenario_user",
+            display_name="Scenario User",
+            email_address="scenario_user@x.com",
+        )
+    )
+    await db_session.flush()
+
+    service = NotificationService(metrics=MetricsCollector(registry=CollectorRegistry()))
+    send = AsyncMock()
+    monkeypatch.setattr(service.email_service, "send", send)
+
+    result = await service.create_notification(
+        db_session,
+        NotificationCreate(
+            user_id="scenario_user",
+            type=notification_type,
+            title=title,
+            message=message,
+            channel="email",
+        ),
+    )
+
+    if service._email_tasks:
+        await asyncio.gather(*service._email_tasks)
+
+    assert result.channel == "email"
+    send.assert_awaited_once()
+    sent = send.await_args.args[0]
+    assert sent.subject == title
+    assert sent.text_body == message
+    assert sent.requested_by == notification_type

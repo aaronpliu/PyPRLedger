@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import time
+from typing import Any
 
 from src.services.email.base import EmailProvider
 from src.services.email.factory import get_email_provider
@@ -22,8 +23,12 @@ class EmailService:
         self._provider = provider
         self.metrics = metrics or metrics_module.metrics
 
-    async def send(self, message: EmailMessage) -> EmailSendResult:
-        provider = self._provider if self._provider is not None else get_email_provider()
+    async def send(
+        self,
+        message: EmailMessage,
+        delivery: dict[str, Any] | None = None,
+    ) -> EmailSendResult:
+        provider = self._provider if self._provider is not None else get_email_provider(delivery)
 
         if provider is None:
             self.metrics.increment_email_skipped()

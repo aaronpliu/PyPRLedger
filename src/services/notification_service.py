@@ -7,6 +7,7 @@ import json
 import logging
 from datetime import datetime, timedelta
 from html import escape
+from typing import Any
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,6 +25,7 @@ from src.schemas.notification import (
     default_notification_preferences,
     parse_notification_preferences,
 )
+from src.services.email.delivery import load_delivery_config
 from src.services.email.models import EmailMessage
 from src.services.email.service import EmailService
 from src.services.sse_broker import NOTIFICATION_CHANNEL
@@ -53,9 +55,10 @@ class NotificationService:
         # Check rate limit
         await self._check_rate_limit(notification_data.user_id)
 
+        email_requested = notification_data.channel == "email"
         email_recipient: str | None = None
         email_allowed = True
-        if notification_data.channel == "email":
+        if email_requested:
             try:
                 # Local import keeps the notification module independent of the
                 # RBAC module's import graph at load time.
@@ -82,6 +85,13 @@ class NotificationService:
             if email_allowed:
                 email_recipient = await self._resolve_recipient_email(db, notification_data.user_id)
 
+        # An email a preference refused, or one with no address to go to, is
+        # still an in-app notification; the stored channel must not claim a
+        # delivery that never happened.
+        channel = notification_data.channel
+        if email_requested and (not email_allowed or not email_recipient):
+            channel = "in_app"
+
         # Calculate expiration date
         expires_at = datetime.now() + timedelta(days=settings.NOTIFICATION_RETENTION_DAYS)
 
@@ -94,7 +104,7 @@ class NotificationService:
             related_id=notification_data.related_id,
             related_type=notification_data.related_type,
             priority=notification_data.priority,
-            channel=notification_data.channel,
+            channel=channel,
             expires_at=expires_at,
         )
 
@@ -118,10 +128,10 @@ class NotificationService:
         self.metrics.increment_notification_created(
             type=notification_data.type,
             priority=notification_data.priority,
-            channel=notification_data.channel,
+            channel=channel,
         )
 
-        if notification_data.channel == "email":
+        if email_requested:
             if not email_allowed:
                 self.metrics.increment_email_skipped()
                 logger.info(
@@ -129,7 +139,12 @@ class NotificationService:
                     extra={"user": notification_data.user_id, "type": notification_data.type},
                 )
             elif email_recipient:
-                self._schedule_email(notification_data.model_copy(deep=True), email_recipient)
+                delivery = await self._load_email_delivery(db)
+                self._schedule_email(
+                    notification_data.model_copy(deep=True),
+                    email_recipient,
+                    delivery,
+                )
             else:
                 self.metrics.increment_email_skipped()
                 logger.warning(
@@ -139,10 +154,33 @@ class NotificationService:
 
         return NotificationResponse.model_validate(notification)
 
-    def _schedule_email(self, notification_data: NotificationCreate, recipient: str) -> None:
-        task = asyncio.create_task(self._send_notification_email(notification_data, recipient))
+    def _schedule_email(
+        self,
+        notification_data: NotificationCreate,
+        recipient: str,
+        delivery: dict[str, Any],
+    ) -> None:
+        task = asyncio.create_task(
+            self._send_notification_email(notification_data, recipient, delivery)
+        )
         self._email_tasks.add(task)
         task.add_done_callback(self._email_tasks.discard)
+
+    async def _load_email_delivery(self, db: AsyncSession) -> dict[str, Any]:
+        """The admin-managed gateway document, or nothing when none was saved.
+
+        Read with a plain select rather than the settings service: that service
+        creates a missing row, and committing here would end the caller's
+        transaction underneath a notification it has not finished writing.
+        """
+        try:
+            return await load_delivery_config(db)
+        except Exception as e:
+            logger.warning(
+                "Email delivery settings lookup failed; using the environment",
+                extra={"error": str(e)[:200]},
+            )
+            return {}
 
     async def _resolve_recipient_email(self, db: AsyncSession, username: str) -> str | None:
         """The recipient may be a business user or a login account with neither.
@@ -163,6 +201,7 @@ class NotificationService:
         self,
         notification_data: NotificationCreate,
         recipient: str,
+        delivery: dict[str, Any],
     ) -> None:
         html_body = (
             f"<p>{escape(notification_data.title)}</p><p>{escape(notification_data.message)}</p>"
@@ -175,7 +214,7 @@ class NotificationService:
             requested_by=notification_data.type,
         )
         try:
-            await self.email_service.send(message)
+            await self.email_service.send(message, delivery=delivery)
         except Exception:
             logger.warning(
                 "Email notification dispatch failed",

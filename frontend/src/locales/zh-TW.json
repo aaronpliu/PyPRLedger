@@ -957,7 +957,16 @@
       "confluenceProjectDeleteConfirm": "刪除該專案預設？其倉庫將回退到實例預設。",
       "confluenceRepositoryClearConfirm": "清除該倉庫的設定？它將回退到所屬專案。",
       "notificationPreferences": "通知偏好設定",
-      "notificationPreferencesDesc": "系統層級郵件開關。由管理員決定哪些通知會發送，使用者無法自行關閉。"
+      "notificationPreferencesDesc": "系統層級郵件開關。由管理員決定哪些通知會發送，使用者無法自行關閉。",
+      "emailDelivery": "郵件投遞設定（JSON）",
+      "emailDeliveryDesc": "傳送給郵件閘道的 HTTP 請求：url、method、headers 與請求內容。位址和欄位名稱都由閘道決定，因此在此修改，無需重新發版。儲存後再傳送測試郵件。",
+      "emailDeliveryPlaceholders": "請求內容佔位符：",
+      "emailDeliveryHeaderPlaceholders": "請求標頭佔位符：",
+      "emailDeliveryReset": "還原為環境預設",
+      "emailDeliveryResetDone": "已還原：呼叫重新跟隨 EMAIL_API_*",
+      "emailDeliveryInvalidJson": "投遞設定不是合法的 JSON",
+      "emailDeliveryLoadFailed": "載入郵件投遞設定失敗",
+      "emailDeliverySaveFailed": "儲存郵件投遞設定失敗"
     },
     "git_user_management": "Git 使用者管理",
     "add_git_user": "新增 Git 使用者",

@@ -53,21 +53,25 @@ export interface DelegationListQuery {
 // Admin-managed notification preferences (system-wide)
 export interface NotificationPreferenceType {
   notification_type: string
-  default_in_app_enabled: boolean
   default_email_enabled: boolean
-  default_slack_enabled: boolean
 }
 
 export interface NotificationPreferenceFlags {
   channel_enabled: boolean
   email_enabled: boolean
-  in_app_enabled: boolean
-  slack_enabled: boolean
 }
 
 export interface NotificationPreferencesSettings {
   types: NotificationPreferenceType[]
   preferences: Record<string, NotificationPreferenceFlags>
+}
+
+export interface EmailDeliverySettings {
+  delivery: Record<string, unknown>
+  default_delivery: Record<string, unknown>
+  placeholders: string[]
+  header_placeholders: string[]
+  is_custom: boolean
 }
 
 // RBAC API
@@ -169,6 +173,21 @@ export const rbacApi = {
     preferences: Record<string, NotificationPreferenceFlags>
   ): Promise<NotificationPreferencesSettings & { message: string }> {
     return request.put('/rbac/settings/notification-preferences', { preferences })
+  },
+
+  /** Get the HTTP email gateway configuration (admin only) */
+  getEmailDelivery(): Promise<EmailDeliverySettings> {
+    return request.get('/rbac/settings/email-delivery')
+  },
+
+  /** Replace the HTTP email gateway configuration (admin only) */
+  updateEmailDelivery(delivery: Record<string, unknown>): Promise<EmailDeliverySettings> {
+    return request.put('/rbac/settings/email-delivery', { delivery })
+  },
+
+  /** Drop the saved configuration so the environment supplies the call again */
+  resetEmailDelivery(): Promise<EmailDeliverySettings> {
+    return request.delete('/rbac/settings/email-delivery')
   },
 
   // ===== LLM Settings APIs =====

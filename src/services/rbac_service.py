@@ -1294,3 +1294,29 @@ class RBACService:
             # Database is already updated, so we continue but log the error
 
         return setting
+
+    async def delete_setting(self, setting_key: str) -> bool:
+        """Remove a setting, returning it to whatever supplies its default.
+
+        The cache is dropped with the row: leaving a cached copy behind would
+        keep answering with a value the database no longer holds.
+        """
+        from src.utils.redis import get_redis_client
+
+        stmt = select(SystemSetting).where(SystemSetting.setting_key == setting_key)
+        result = await self.db.execute(stmt)
+        setting = result.scalar_one_or_none()
+
+        if setting is None:
+            return False
+
+        await self.db.delete(setting)
+        await self.db.commit()
+
+        try:
+            await get_redis_client().delete(f"system:settings:{setting_key}")
+        except Exception as e:
+            logger.error(f"Failed to clear Redis cache for setting '{setting_key}': {e}")
+
+        logger.info(f"Deleted setting '{setting_key}'")
+        return True

@@ -957,7 +957,16 @@
       "confluenceProjectDeleteConfirm": "Delete this project default? Its repositories fall back to the instance.",
       "confluenceRepositoryClearConfirm": "Clear this repository's target? It falls back to its project.",
       "notificationPreferences": "Notification Preferences",
-      "notificationPreferencesDesc": "System-wide email switches. Administrators decide which notices are delivered; users cannot turn them off."
+      "notificationPreferencesDesc": "System-wide email switches. Administrators decide which notices are delivered; users cannot turn them off.",
+      "emailDelivery": "Email delivery (JSON)",
+      "emailDeliveryDesc": "The HTTP call the email gateway receives: url, method, headers and body. The address and the field names belong to the gateway, so they are edited here instead of in a release. Save before sending a test email.",
+      "emailDeliveryPlaceholders": "Body placeholders:",
+      "emailDeliveryHeaderPlaceholders": "Header placeholders:",
+      "emailDeliveryReset": "Restore environment defaults",
+      "emailDeliveryResetDone": "Restored: the call follows EMAIL_API_* again",
+      "emailDeliveryInvalidJson": "The delivery document is not valid JSON",
+      "emailDeliveryLoadFailed": "Could not load the email delivery settings",
+      "emailDeliverySaveFailed": "Could not save the email delivery settings"
     },
     "git_user_management": "Git User Management",
     "add_git_user": "Add Git User",

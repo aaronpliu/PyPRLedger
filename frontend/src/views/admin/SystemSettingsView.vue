@@ -1018,6 +1018,38 @@
             {{ t('common.save') }}
           </el-button>
         </div>
+
+        <el-divider />
+
+        <div v-loading="emailDeliveryLoading">
+          <div class="notification-preference-header">
+            <h3>{{ t('admin.systemSettings.emailDelivery') }}</h3>
+            <p>{{ t('admin.systemSettings.emailDeliveryDesc') }}</p>
+          </div>
+          <p class="setting-description">
+            {{ t('admin.systemSettings.emailDeliveryPlaceholders') }}
+            <code>{{ emailDeliveryPlaceholders.join(', ') }}</code>
+          </p>
+          <p class="setting-description">
+            {{ t('admin.systemSettings.emailDeliveryHeaderPlaceholders') }}
+            <code>{{ emailDeliveryHeaderPlaceholderText }}</code>
+          </p>
+          <el-input
+            v-model="emailDeliveryDraft"
+            type="textarea"
+            :rows="18"
+            spellcheck="false"
+            data-test="email-delivery-editor"
+          />
+          <div class="notification-preference-actions">
+            <el-button @click="resetEmailDelivery">
+              {{ t('admin.systemSettings.emailDeliveryReset') }}
+            </el-button>
+            <el-button type="primary" :loading="emailDeliverySaving" @click="saveEmailDelivery">
+              {{ t('common.save') }}
+            </el-button>
+          </div>
+        </div>
       </div>
     </el-card>
   </div>
@@ -1039,6 +1071,7 @@ import {
   rbacApi,
   type BannerItem,
   type BannerLevel,
+  type EmailDeliverySettings,
   type FestivalConfig,
   type FestivalEffect,
   type NotificationPreferenceFlags,
@@ -1247,6 +1280,16 @@ const notificationPreferences = ref<Record<string, NotificationPreferenceFlags>>
 const notificationPreferencesLoading = ref(false)
 const notificationPreferencesSaving = ref(false)
 const testEmailSending = ref(false)
+
+const emailDeliveryDraft = ref('')
+const emailDeliveryPlaceholders = ref<string[]>([])
+const emailDeliveryHeaderPlaceholders = ref<string[]>([])
+const emailDeliveryLoading = ref(false)
+const emailDeliverySaving = ref(false)
+
+const emailDeliveryHeaderPlaceholderText = computed(() =>
+  emailDeliveryHeaderPlaceholders.value.map((name) => `{{${name}}}`).join(', ')
+)
 
 const repositorySearch = ref('')
 
@@ -1561,6 +1604,7 @@ onMounted(async () => {
     loadFestivalSettings(),
     loadConfluenceSettings(),
     loadNotificationPreferences(),
+    loadEmailDelivery(),
   ])
 })
 
@@ -1680,6 +1724,64 @@ const saveNotificationPreferences = async () => {
     ElMessage.error(error.response?.data?.detail || t('admin.systemSettings.saveFailed'))
   } finally {
     notificationPreferencesSaving.value = false
+  }
+}
+
+const applyEmailDelivery = (config: EmailDeliverySettings) => {
+  emailDeliveryDraft.value = JSON.stringify(config.delivery, null, 2)
+  emailDeliveryPlaceholders.value = config.placeholders
+  emailDeliveryHeaderPlaceholders.value = config.header_placeholders
+}
+
+const loadEmailDelivery = async () => {
+  emailDeliveryLoading.value = true
+  try {
+    applyEmailDelivery(await rbacApi.getEmailDelivery())
+  } catch (error: any) {
+    console.error('Failed to load email delivery:', error)
+    ElMessage.error(
+      error.response?.data?.detail || t('admin.systemSettings.emailDeliveryLoadFailed')
+    )
+  } finally {
+    emailDeliveryLoading.value = false
+  }
+}
+
+const saveEmailDelivery = async () => {
+  let parsed: Record<string, unknown>
+  try {
+    parsed = JSON.parse(emailDeliveryDraft.value)
+  } catch {
+    ElMessage.error(t('admin.systemSettings.emailDeliveryInvalidJson'))
+    return
+  }
+
+  emailDeliverySaving.value = true
+  try {
+    applyEmailDelivery(await rbacApi.updateEmailDelivery(parsed))
+    ElMessage.success(t('admin.systemSettings.saveSuccess'))
+  } catch (error: any) {
+    console.error('Failed to save email delivery:', error)
+    ElMessage.error(
+      error.response?.data?.detail || t('admin.systemSettings.emailDeliverySaveFailed')
+    )
+  } finally {
+    emailDeliverySaving.value = false
+  }
+}
+
+const resetEmailDelivery = async () => {
+  emailDeliverySaving.value = true
+  try {
+    applyEmailDelivery(await rbacApi.resetEmailDelivery())
+    ElMessage.success(t('admin.systemSettings.emailDeliveryResetDone'))
+  } catch (error: any) {
+    console.error('Failed to reset email delivery:', error)
+    ElMessage.error(
+      error.response?.data?.detail || t('admin.systemSettings.emailDeliverySaveFailed')
+    )
+  } finally {
+    emailDeliverySaving.value = false
   }
 }
 

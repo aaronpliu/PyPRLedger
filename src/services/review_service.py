@@ -986,7 +986,7 @@ class ReviewService:
                         related_id=related_id,
                         related_type="pull_request",
                         priority="high",
-                        channel="in_app",
+                        channel="email",
                     ),
                 )
             logger.info(

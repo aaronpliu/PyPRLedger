@@ -67,8 +67,6 @@ function notificationFlags(patch: Partial<NotificationPreferenceFlags> = {}): No
   return {
     channel_enabled: true,
     email_enabled: true,
-    in_app_enabled: true,
-    slack_enabled: false,
     ...patch,
   }
 }

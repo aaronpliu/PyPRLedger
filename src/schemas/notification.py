@@ -20,32 +20,22 @@ NOTIFICATION_PREFERENCE_DEFAULTS: dict[str, dict[str, bool]] = {
     "review_assigned": {
         "channel_enabled": True,
         "email_enabled": True,
-        "in_app_enabled": True,
-        "slack_enabled": False,
     },
     "review_completed": {
         "channel_enabled": True,
         "email_enabled": True,
-        "in_app_enabled": True,
-        "slack_enabled": False,
     },
     "delegation_expiry": {
         "channel_enabled": True,
         "email_enabled": True,
-        "in_app_enabled": True,
-        "slack_enabled": False,
     },
     "pat_expiry": {
         "channel_enabled": True,
         "email_enabled": True,
-        "in_app_enabled": True,
-        "slack_enabled": False,
     },
     "system_alert": {
         "channel_enabled": True,
         "email_enabled": True,
-        "in_app_enabled": True,
-        "slack_enabled": False,
     },
 }
 
@@ -144,8 +134,6 @@ class AdminNotificationPreference(BaseModel):
 
     channel_enabled: bool = True
     email_enabled: bool = True
-    in_app_enabled: bool = True
-    slack_enabled: bool = False
 
 
 class AdminNotificationPreferencesUpdate(BaseModel):

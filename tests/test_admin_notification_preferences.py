@@ -75,8 +75,6 @@ async def test_admin_can_read_and_replace_global_preferences(preferences_client)
             "pat_expiry": {
                 "channel_enabled": True,
                 "email_enabled": False,
-                "in_app_enabled": True,
-                "slack_enabled": False,
             }
         }
     }
