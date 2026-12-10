@@ -177,15 +177,18 @@ async def test_endpoint_asks_the_database_with_a_lower_case_app_name(
     assert all(release["has_record"] for release in body["releases"])
 
 
-async def test_endpoint_orders_the_releases_by_datetime(async_client, authenticated_client) -> None:
+async def test_endpoint_compares_the_releases_in_the_order_requested(
+    async_client, authenticated_client
+) -> None:
     response = await async_client.post(
         "/api/v1/release/apps/diff", json=payload(MOCK_BRANCH, MOCK_TAG)
     )
 
     assert response.status_code == 200, response.text
+    # supplied as branch then tag; the dates do not swap them
     assert [release["ref"] for release in response.json()["releases"]] == [
-        MOCK_TAG,
         MOCK_BRANCH,
+        MOCK_TAG,
     ]
 
 
@@ -218,7 +221,7 @@ async def test_endpoint_reports_the_commits_between_a_pair(
     assert response.status_code == 200, response.text
     body = response.json()
 
-    # the pair is the two releases in timeline order
+    # the pair is the two releases in the order they were requested
     assert fake_diff.calls == [(MOCK_TAG, MOCK_BRANCH)]
     interval = body["intervals"][0]
     assert interval["code"]["verdict"] == "contained"

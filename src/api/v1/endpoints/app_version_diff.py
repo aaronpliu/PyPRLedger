@@ -83,12 +83,13 @@ def _dependency_repository_resolver(
     description=(
         "Compare two or more releases of one application at direct-dependency level. The "
         "repository is resolved to an application through the project registry, each release "
-        "is read from the dependency source, and the releases are placed in the order their "
-        "datetimes put them. Every adjacent pair is then compared package by package. A "
-        "release the source holds no record for is reported as such and makes the "
-        "comparisons that touch it incomplete - never 'no changes'. A pair that moved more "
-        "packages than one response reads reports the rest as deferred, each with the "
-        "repository it lives in, so they can be asked for in batches."
+        "is read from the dependency source, and the releases are compared in the order they "
+        "were supplied. Nothing reorders them by date: one version can be built several times, "
+        "and a later build is not necessarily the later release. Every adjacent pair is then "
+        "compared package by package. A release the source holds no record for is reported as "
+        "such and makes the comparisons that touch it incomplete - never 'no changes'. A pair "
+        "that moved more packages than one response reads reports the rest as deferred, each "
+        "with the repository it lives in, so they can be asked for in batches."
     ),
 )
 async def compare_app_releases(

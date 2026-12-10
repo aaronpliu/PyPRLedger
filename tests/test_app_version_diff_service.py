@@ -458,11 +458,11 @@ async def test_releases_that_match_everywhere_read_as_identical():
 
 
 # ---------------------------------------------------------------------- #
-# The release datetime timeline
+# The order the releases are compared in
 # ---------------------------------------------------------------------- #
 
 
-async def test_the_releases_are_ordered_by_their_datetimes():
+async def test_the_releases_keep_the_order_they_were_chosen_in():
     service, _, _ = build_service(
         {
             (APP, "1.0.0"): record("1.0.0", "2026-09-01", {"packageA": "1.0.0"}),
@@ -471,23 +471,51 @@ async def test_the_releases_are_ordered_by_their_datetimes():
         }
     )
 
-    # supplied backwards, presented forwards
+    # supplied backwards; compared backwards too
     result = await service.compare(request("1.2.0", "1.0.0", "1.1.0"), app_name=APP)
 
-    assert [release.ref for release in result.releases] == ["1.0.0", "1.1.0", "1.2.0"]
+    assert [release.ref for release in result.releases] == ["1.2.0", "1.0.0", "1.1.0"]
     assert [(i.source_ref, i.target_ref) for i in result.intervals] == [
+        ("1.2.0", "1.0.0"),
         ("1.0.0", "1.1.0"),
-        ("1.1.0", "1.2.0"),
     ]
 
 
-async def test_a_release_without_a_record_is_placed_by_its_tag_date():
+async def test_a_later_build_date_does_not_reorder_two_builds_of_one_version():
+    """One version is often built more than once, and the builds are not dated in order.
+
+    3.14.0-Build23022 was built before 3.14.0-Build23021; ordering by date compared
+    them the wrong way round and reported the commits between them as missing.
+    """
+    earlier_build = "3.14.0-Build23022"
+    later_build = "3.14.0-Build23021"
+    service, _, _ = build_service(
+        {
+            (APP, earlier_build): record(earlier_build, "2026-12-07", {"packageA": "1.0.0"}),
+            (APP, later_build): record(later_build, "2026-12-08", {"packageA": "1.0.1"}),
+        }
+    )
+
+    result = await service.compare(request(later_build, earlier_build), app_name=APP)
+
+    assert [release.ref for release in result.releases] == [later_build, earlier_build]
+    assert [(i.source_ref, i.target_ref) for i in result.intervals] == [
+        (later_build, earlier_build)
+    ]
+    # each release still says when it was built; only the order ignores it
+    assert [release.released_at for release in result.releases] == [
+        "2026-12-08",
+        "2026-12-07",
+    ]
+
+
+async def test_a_release_without_a_record_still_carries_its_tag_date():
     service, _, provider = build_service(
         {
             (APP, "1.0.0"): record("1.0.0", "2026-09-01", {"packageA": "1.0.0"}),
             (APP, "1.1.0"): record("1.1.0", "2026-11-01", {"packageA": "1.0.0"}),
         },
-        # 1.9.0 has no record, so its tag is the only thing that can place it
+        # 1.9.0 has no record, so its tag is the only date there is
         tags=[{"name": "1.9.0", "sha": "b" * 40, "date": 1790812800000}],
     )
 
@@ -495,13 +523,13 @@ async def test_a_release_without_a_record_is_placed_by_its_tag_date():
 
     assert provider.listings == 1
     releases = {release.ref: release for release in result.releases}
-    # 1.0.0 (2026-09-01), then 1.9.0 by its tag date (2026-10-01), then 1.1.0
-    assert [release.ref for release in result.releases] == ["1.0.0", "1.9.0", "1.1.0"]
+    # the tag date is carried for display only; it does not move the release
+    assert [release.ref for release in result.releases] == ["1.1.0", "1.0.0", "1.9.0"]
     assert releases["1.9.0"].released_at == "2026-10-01"
     assert releases["1.9.0"].has_record is False
 
 
-async def test_a_release_with_neither_date_keeps_its_relative_position():
+async def test_a_release_with_neither_date_stays_where_it_was_chosen():
     service, _, _ = build_service(
         {
             (APP, "1.0.0"): record("1.0.0", "2026-09-01", {"packageA": "1.0.0"}),
@@ -511,8 +539,7 @@ async def test_a_release_with_neither_date_keeps_its_relative_position():
 
     result = await service.compare(request("main", "develop", "1.0.0"), app_name=APP)
 
-    # dated first; the two undated branches keep the order they were chosen in
-    assert [release.ref for release in result.releases] == ["1.0.0", "main", "develop"]
+    assert [release.ref for release in result.releases] == ["main", "develop", "1.0.0"]
     assert all(release.released_at is None for release in result.releases if release.ref != "1.0.0")
 
 
@@ -625,11 +652,27 @@ async def test_a_repeated_comparison_is_served_from_the_cache():
     )
 
     first = await service.compare(request("1.0.0", "1.1.0"), app_name=APP)
-    second = await service.compare(request("1.1.0", "1.0.0"), app_name=APP)
+    second = await service.compare(request("1.0.0", "1.1.0"), app_name=APP)
 
     assert cache.writes == 1
-    # the refs supplied in another order are the same comparison
     assert second.model_dump() == first.model_dump()
+
+
+async def test_the_same_releases_the_other_way_round_are_compared_again():
+    """The same two refs in another order are another comparison, not a cache hit."""
+
+    service, cache, _ = build_service(
+        {
+            (APP, "1.0.0"): record("1.0.0", "2026-09-01", {"packageA": "1.0.0"}),
+            (APP, "1.1.0"): record("1.1.0", "2026-10-01", {"packageA": "1.0.1"}),
+        }
+    )
+
+    await service.compare(request("1.0.0", "1.1.0"), app_name=APP)
+    reversed_order = await service.compare(request("1.1.0", "1.0.0"), app_name=APP)
+
+    assert cache.writes == 2
+    assert [release.ref for release in reversed_order.releases] == ["1.1.0", "1.0.0"]
 
 
 async def test_refresh_reads_the_source_again():
@@ -665,7 +708,7 @@ async def test_the_code_axis_runs_for_every_pair_that_can_be_compared():
 
     result = await service.compare(request("1.0.0", "1.1.0", "1.2.0"), app_name=APP)
 
-    # one comparison per pair, in timeline order
+    # one comparison per pair, in the order the releases were chosen
     assert diff.calls == [("1.0.0", "1.1.0"), ("1.1.0", "1.2.0")]
     assert result.intervals[0].code.added_count == 3
     assert result.intervals[1].code.added_count == 3

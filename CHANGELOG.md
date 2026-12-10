@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- App Diff compares the releases in the order they were picked, not in the order their dates put them. One version is often built several times (`3.14.0-Build23021`, `3.14.0-Build23022`) and a later build can carry the earlier date, so the date decided the direction: the pair was read the wrong way round and the commits between the two builds went missing. Each pair now runs from the release picked first to the one picked next, and the dates ride along for display only. The cached answer is keyed by that order as well, so the same two refs the other way round is a new comparison rather than a hit on the reverse one
+
 ## [1.46.0] - 2026-12-09
 
 **Backend Version**: 1.46.0

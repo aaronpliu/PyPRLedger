@@ -26,7 +26,7 @@ export interface AppVersionDiffRequest {
   max_total_package_comparisons?: number | null
 }
 
-/** One selected release, placed on the timeline by the server. */
+/** One selected release, carried in the position it was chosen in. */
 export interface AppVersionDiffRelease {
   ref: string
   /** The release datetime, when one could be established. */

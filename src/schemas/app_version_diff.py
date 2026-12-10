@@ -1,11 +1,10 @@
 """Schemas for the App Diff endpoint.
 
 These models describe comparing two or more releases of one application at
-direct-dependency level: the releases in the order their datetimes put them, the
-version matrix (one row per package, one column per release), and one comparison
-per adjacent pair of releases - the same shape a repository comparison has,
-applied to the same package at two versions instead of the same repository at
-two refs.
+direct-dependency level: the releases in the order they were chosen, the version
+matrix (one row per package, one column per release), and one comparison per
+adjacent pair of releases - the same shape a repository comparison has, applied
+to the same package at two versions instead of the same repository at two refs.
 """
 
 from __future__ import annotations
@@ -104,8 +103,10 @@ class AppVersionDiffRequest(AppVersionDiffCoordinates):
         max_length=MAX_RELEASES,
         description=(
             "The application releases to compare, as they appear in the repository's tags "
-            "and branches. The order they are supplied in is ignored: the releases are "
-            "presented in the order their datetimes put them."
+            "and branches. The order they are supplied in is the order they are compared "
+            "in: each pair runs from one release to the next. The dates never reorder "
+            "them, because one version can be built several times and a later build is "
+            "not necessarily the later release."
         ),
     )
     max_package_comparisons: int | None = Field(
@@ -155,7 +156,7 @@ class AppVersionDiffRequest(AppVersionDiffCoordinates):
 
 
 class AppVersionDiffRelease(BaseModel):
-    """One selected release, placed on the timeline."""
+    """One selected release, in the position it was chosen in."""
 
     ref: str = Field(..., description="Release ref, as the repository reports it")
     released_at: str | None = Field(
@@ -409,7 +410,7 @@ class AppVersionDiffResponse(BaseModel):
     git_provider: str
 
     releases: list[AppVersionDiffRelease] = Field(
-        default_factory=list, description="The releases, in release-datetime order"
+        default_factory=list, description="The releases, in the order they were chosen"
     )
     verdict: str = Field(
         default=VERDICT_INCOMPLETE,
