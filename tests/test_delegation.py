@@ -561,8 +561,10 @@ class TestDelegationExpiryNotifications:
         rbac_service: RBACService,
         test_roles: dict[str, Role],
         test_users: dict[str, AuthUser],
+        monkeypatch,
     ):
         """Marking a delegation expired sends a notice to delegatee and delegator"""
+        monkeypatch.setattr("src.services.notification_service.smtp_configured", lambda: True)
         admin_user = test_users["admin_user"]
         junior_user = test_users["junior_user"]
         reviewer_role = test_roles["reviewer"]
@@ -602,6 +604,7 @@ class TestDelegationExpiryNotifications:
             junior_user.username,
         }
         assert all(n.priority == "normal" for n in notifications)
+        assert all(n.channel == "email" for n in notifications)
         assert all(n.related_type == "delegation" for n in notifications)
         assert all(n.related_id == str(delegation.id) for n in notifications)
         assert all("expired" in n.title.lower() for n in notifications)

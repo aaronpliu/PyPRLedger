@@ -27,6 +27,7 @@
           <el-option :label="t('notifications.type_review_assigned')" value="review_assigned" />
           <el-option :label="t('notifications.type_review_completed')" value="review_completed" />
           <el-option :label="t('notifications.type_delegation_expiry')" value="delegation_expiry" />
+          <el-option :label="t('notifications.type_pat_expiry')" value="pat_expiry" />
           <el-option :label="t('notifications.type_system_alert')" value="system_alert" />
         </el-select>
 
@@ -429,6 +430,7 @@ function getTypeLabel(type: string): string {
     review_assigned: t('notifications.type_review_assigned'),
     review_completed: t('notifications.type_review_completed'),
     delegation_expiry: t('notifications.type_delegation_expiry'),
+    pat_expiry: t('notifications.type_pat_expiry'),
     system_alert: t('notifications.type_system_alert'),
   }
   return labels[type] || type

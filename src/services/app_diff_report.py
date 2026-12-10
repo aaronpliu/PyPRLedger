@@ -17,12 +17,38 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from html import escape
 from typing import Any
+from zoneinfo import ZoneInfo
 
+from src.core.config import settings
 from src.schemas.app_version_diff import (
     AppVersionDiffCode,
     AppVersionDiffInterval,
     AppVersionDiffResponse,
 )
+from src.utils.timezone import format_datetime, get_local_timezone
+
+
+def resolve_report_timezone(tz_name: str | None = None) -> str:
+    """Validate an IANA timezone name, defaulting to the configured one."""
+    name = tz_name or settings.TIMEZONE
+    try:
+        ZoneInfo(name)
+    except Exception as e:
+        raise ValueError(f"Unknown timezone: {name}") from e
+    return name
+
+
+def report_timestamp(
+    dt: datetime | None = None,
+    fmt: str = "%Y-%m-%d %H:%M:%S",
+    tz_name: str | None = None,
+) -> str:
+    """Format a report timestamp in the timezone the report is rendered for."""
+    return format_datetime(
+        dt or datetime.now(get_local_timezone()),
+        fmt,
+        resolve_report_timezone(tz_name),
+    )
 
 
 def _e(value: Any) -> str:
@@ -126,7 +152,11 @@ def _stat(label: str, value: Any, tone: str | None = None) -> str:
     )
 
 
-def _commit_table(commits: list[dict[str, Any]] | None, missing: bool = False) -> str:
+def _commit_table(
+    commits: list[dict[str, Any]] | None,
+    missing: bool = False,
+    tz_name: str | None = None,
+) -> str:
     rows = commits or []
     if not rows:
         return '<p class="muted">No commits.</p>'
@@ -141,7 +171,11 @@ def _commit_table(commits: list[dict[str, Any]] | None, missing: bool = False) -
         author_cell = f'<span class="muted">@{_e(username)}</span>' if username else _e(author)
         timestamp = _field(commit, "author_timestamp")
         when = (
-            datetime.fromtimestamp(timestamp / 1000, tz=UTC).strftime("%Y-%m-%d")
+            report_timestamp(
+                datetime.fromtimestamp(timestamp / 1000, tz=UTC),
+                "%Y-%m-%d",
+                tz_name,
+            )
             if timestamp
             else "-"
         )
@@ -187,7 +221,7 @@ def _code_status(code: AppVersionDiffCode | None) -> str:
     return f"<p>{badge} {added}{' · ' + missing if missing else ''}</p>"
 
 
-def _code_commits(code: AppVersionDiffCode | None) -> str:
+def _code_commits(code: AppVersionDiffCode | None, tz_name: str | None = None) -> str:
     if not code or code.deferred or code.unavailable:
         return ""
     parts: list[str] = []
@@ -195,10 +229,10 @@ def _code_commits(code: AppVersionDiffCode | None) -> str:
         parts.append(
             f'<h3 class="section-missing">Not contained ({len(code.missing_commits)})</h3>'
         )
-        parts.append(_commit_table(code.missing_commits, missing=True))
+        parts.append(_commit_table(code.missing_commits, missing=True, tz_name=tz_name))
     if code.added_commits:
         parts.append(f"<h3>Added ({len(code.added_commits)})</h3>")
-        parts.append(_commit_table(code.added_commits))
+        parts.append(_commit_table(code.added_commits, tz_name=tz_name))
     return "\n  ".join(parts)
 
 
@@ -267,7 +301,11 @@ def _package_overview(interval: AppVersionDiffInterval) -> str:
     )
 
 
-def _interval_section(interval: AppVersionDiffInterval, index: int) -> str:
+def _interval_section(
+    interval: AppVersionDiffInterval,
+    index: int,
+    tz_name: str | None = None,
+) -> str:
     summary = interval.summary or {}
     heading = f"{index + 2}. {_e(interval.source_ref)} &rarr; {_e(interval.target_ref)}"
     verdict = "Changed" if interval.dependencies_moved else "Identical"
@@ -285,7 +323,7 @@ def _interval_section(interval: AppVersionDiffInterval, index: int) -> str:
             f'<h4 class="pkg-heading">{_e(pkg.name)} <span class="muted">{_e(move)}</span></h4>'
         )
         package_sections.append(_code_status(pkg.code))
-        package_sections.append(_code_commits(pkg.code))
+        package_sections.append(_code_commits(pkg.code, tz_name=tz_name))
 
     return (
         '<section class="report-section">'
@@ -301,7 +339,8 @@ def _interval_section(interval: AppVersionDiffInterval, index: int) -> str:
         + _package_overview(interval)
         + "<h3>Commit Details</h3>"
         + (
-            f"<h3>Application</h3>{_code_status(interval.code)}{_code_commits(interval.code)}"
+            f"<h3>Application</h3>{_code_status(interval.code)}"
+            f"{_code_commits(interval.code, tz_name=tz_name)}"
             if interval.code
             else ""
         )
@@ -313,13 +352,18 @@ def _interval_section(interval: AppVersionDiffInterval, index: int) -> str:
 def render_app_diff_report(
     result: AppVersionDiffResponse,
     generated_at: datetime | None = None,
+    tz_name: str | None = None,
 ) -> str:
     """The full comparison as one self-contained HTML document."""
-    generated = (generated_at or datetime.now(UTC)).strftime("%Y-%m-%d %H:%M:%S")
+    resolved_tz = resolve_report_timezone(tz_name)
+    generated = report_timestamp(generated_at, tz_name=resolved_tz)
 
     sections = [
         _matrix_section(result),
-        *[_interval_section(interval, index) for index, interval in enumerate(result.intervals)],
+        *[
+            _interval_section(interval, index, tz_name=resolved_tz)
+            for index, interval in enumerate(result.intervals)
+        ],
     ]
 
     meta = _meta_table(

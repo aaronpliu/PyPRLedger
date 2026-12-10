@@ -10,8 +10,15 @@ import {
   type ConfluenceResolvedTarget,
   type ConfluenceSettings,
   type ConfluenceTargetsPayload,
+  type EmailDeliverySettings,
+  type NotificationPreferenceFlags,
 } from '@/api/rbac'
+import { notificationsApi } from '@/api/notifications'
 import enMessages from '@/locales/en.json'
+
+vi.mock('@/api/notifications', () => ({
+  notificationsApi: { sendTestNotification: vi.fn() },
+}))
 
 // `createBanner` is a real helper the view uses, so the module is only partly faked.
 vi.mock('@/api/rbac', async (importOriginal) => {
@@ -25,8 +32,15 @@ vi.mock('@/api/rbac', async (importOriginal) => {
       updateLlmConfig: vi.fn(),
       getBanner: vi.fn(),
       updateBanner: vi.fn(),
+      getFestivalAnimation: vi.fn(),
+      updateFestivalAnimation: vi.fn(),
       getConfluenceTargets: vi.fn(),
       updateConfluenceTargets: vi.fn(),
+      getNotificationPreferences: vi.fn(),
+      updateNotificationPreferences: vi.fn(),
+      getEmailDelivery: vi.fn(),
+      updateEmailDelivery: vi.fn(),
+      resetEmailDelivery: vi.fn(),
     },
   }
 })
@@ -53,6 +67,30 @@ function banner(patch: Partial<BannerItem> = {}): BannerItem {
   }
 }
 
+function notificationFlags(patch: Partial<NotificationPreferenceFlags> = {}): NotificationPreferenceFlags {
+  return {
+    email_enabled: true,
+    ...patch,
+  }
+}
+
+function emailDeliverySettings(
+  patch: Partial<EmailDeliverySettings> = {}
+): EmailDeliverySettings {
+  return {
+    delivery: {
+      url: 'https://mail.internal/generic/email',
+      method: 'POST',
+      payload: { subject: '{{subject}}' },
+    },
+    default_delivery: {},
+    placeholders: ['to', 'subject'],
+    header_placeholders: ['token'],
+    is_custom: false,
+    ...patch,
+  }
+}
+
 async function mountView(banners: BannerItem[], confluence: ConfluenceSettings = noTargets()) {
   vi.mocked(rbacApi.getRegistrationEnabled).mockResolvedValue({ registration_enabled: true })
   vi.mocked(rbacApi.getLlmConfig).mockResolvedValue({
@@ -62,7 +100,17 @@ async function mountView(banners: BannerItem[], confluence: ConfluenceSettings =
     has_api_key: false,
   })
   vi.mocked(rbacApi.getBanner).mockResolvedValue({ banners })
+  vi.mocked(rbacApi.getFestivalAnimation).mockResolvedValue({ festivals: [] })
   vi.mocked(rbacApi.getConfluenceTargets).mockResolvedValue(confluence)
+  vi.mocked(rbacApi.getNotificationPreferences).mockResolvedValue({
+    types: [],
+    preferences: { pat_expiry: notificationFlags() },
+  })
+  vi.mocked(rbacApi.updateNotificationPreferences).mockImplementation(async (preferences) => ({
+    message: 'ok',
+    types: [],
+    preferences,
+  }))
   // Answer the way the endpoint does, so the list the view keeps is the list it sent.
   vi.mocked(rbacApi.updateBanner).mockImplementation(async (data) => ({
     message: 'ok',
@@ -74,6 +122,15 @@ async function mountView(banners: BannerItem[], confluence: ConfluenceSettings =
     projects: data.projects,
     repositories: data.repositories,
   }))
+
+  const emailDelivery = emailDeliverySettings()
+  vi.mocked(rbacApi.getEmailDelivery).mockResolvedValue(emailDelivery)
+  vi.mocked(rbacApi.updateEmailDelivery).mockImplementation(async (delivery) => ({
+    ...emailDelivery,
+    delivery,
+    is_custom: true,
+  }))
+  vi.mocked(rbacApi.resetEmailDelivery).mockResolvedValue(emailDelivery)
 
   const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: enMessages } })
   const wrapper = mount(SystemSettingsView, { global: { plugins: [ElementPlus, i18n] } })
@@ -711,5 +768,117 @@ describe('SystemSettingsView Confluence publishing targets', () => {
       ],
       repositories: [],
     })
+  })
+
+  it('lets an admin manage system-wide email switches and test delivery', async () => {
+    const { wrapper } = await mountView([])
+
+    expect(wrapper.text()).toContain(messages.notificationPreferences)
+    expect(wrapper.findAll('.notification-preference-item')).toHaveLength(1)
+
+    await wrapper.find('.notification-preference-item input').setValue(false)
+    await flushPromises()
+
+    const actions = wrapper.findAll('.notification-preference-actions button')
+    const save = actions.find((button) => button.text() === enMessages.common.save)
+    await save!.trigger('click')
+    await flushPromises()
+
+    expect(rbacApi.updateNotificationPreferences).toHaveBeenCalledWith({
+      pat_expiry: notificationFlags({ email_enabled: false }),
+    })
+
+    const testEmail = actions.find(
+      (button) => button.text() === enMessages.notifications.send_test_email
+    )
+    await testEmail!.trigger('click')
+    await flushPromises()
+
+    expect(notificationsApi.sendTestNotification).toHaveBeenCalledWith(
+      expect.objectContaining({ channel: 'email' })
+    )
+  })
+})
+
+describe('SystemSettingsView email delivery', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    mountedWrappers.splice(0).forEach((wrapper) => wrapper.unmount())
+    vi.restoreAllMocks()
+  })
+
+  it('shows the saved call document as indented JSON', async () => {
+    const { wrapper } = await mountView([])
+    const editor = wrapper.find('[data-test="email-delivery-editor"]')
+
+    expect((editor.element as HTMLTextAreaElement).value).toBe(
+      JSON.stringify(emailDeliverySettings().delivery, null, 2)
+    )
+    expect(wrapper.text()).toContain(messages.emailDeliveryFromEnv)
+  })
+
+  it('reports invalid JSON and refuses to save it', async () => {
+    const { wrapper } = await mountView([])
+
+    await wrapper.find('[data-test="email-delivery-editor"]').setValue('{"url": }')
+    await flushPromises()
+
+    const error = wrapper.find('[data-test="email-delivery-error"]')
+    expect(error.exists()).toBe(true)
+    expect(error.text()).toContain('Invalid JSON')
+    expect(wrapper.find('[data-test="email-delivery-save"]').attributes('disabled')).toBeDefined()
+
+    await wrapper.find('[data-test="email-delivery-save"]').trigger('click')
+    await flushPromises()
+    expect(rbacApi.updateEmailDelivery).not.toHaveBeenCalled()
+  })
+
+  it('saves the draft and reports it as the saved configuration', async () => {
+    const { wrapper } = await mountView([])
+
+    await wrapper
+      .find('[data-test="email-delivery-editor"]')
+      .setValue('{"url":"https://example.test"}')
+    await wrapper.find('[data-test="email-delivery-save"]').trigger('click')
+    await flushPromises()
+
+    expect(rbacApi.updateEmailDelivery).toHaveBeenCalledWith({ url: 'https://example.test' })
+    expect(wrapper.text()).toContain(messages.emailDeliveryCustom)
+  })
+
+  it('formats the draft in place', async () => {
+    const { wrapper } = await mountView([])
+    const editor = wrapper.find('[data-test="email-delivery-editor"]')
+
+    await editor.setValue('{"url":"https://example.test","method":"POST"}')
+    await wrapper.find('[data-test="email-delivery-format"]').trigger('click')
+
+    expect((editor.element as HTMLTextAreaElement).value).toBe(
+      JSON.stringify({ url: 'https://example.test', method: 'POST' }, null, 2)
+    )
+  })
+
+  it('asks before restoring the environment defaults', async () => {
+    const confirm = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as any)
+    const { wrapper } = await mountView([])
+
+    await wrapper.find('[data-test="email-delivery-reset"]').trigger('click')
+    await flushPromises()
+
+    expect(confirm).toHaveBeenCalled()
+    expect(rbacApi.resetEmailDelivery).toHaveBeenCalled()
+  })
+
+  it('leaves the saved document alone when the restore is dismissed', async () => {
+    vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('dismissed')
+    const { wrapper } = await mountView([])
+
+    await wrapper.find('[data-test="email-delivery-reset"]').trigger('click')
+    await flushPromises()
+
+    expect(rbacApi.resetEmailDelivery).not.toHaveBeenCalled()
   })
 })

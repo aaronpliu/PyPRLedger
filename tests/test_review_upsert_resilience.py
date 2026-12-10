@@ -191,6 +191,7 @@ async def test_a_failed_review_raises_a_system_alert_for_admins(
     db_session: AsyncSession, provider: StubProvider, monkeypatch
 ) -> None:
     """A failed ingestion must alert the admin roles, once per PR."""
+    monkeypatch.setattr("src.services.notification_service.smtp_configured", lambda: True)
     from src.models.auth_user import AuthUser
     from src.models.notification import Notification
     from src.models.rbac import UserRoleAssignment
@@ -251,6 +252,7 @@ async def test_a_failed_review_raises_a_system_alert_for_admins(
     # every admin was told, the plain reviewer was not
     assert {a.user_id for a in alerts} == {"admin_one", "admin_two"}
     assert all(a.priority == "high" for a in alerts)
+    assert all(a.channel == "email" for a in alerts)
     assert all(a.related_id == "99" for a in alerts)
     assert all(a.related_type == "pull_request" for a in alerts)
     assert all("AI review failed" in a.title for a in alerts)

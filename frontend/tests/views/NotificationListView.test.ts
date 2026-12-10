@@ -230,4 +230,5 @@ describe('NotificationListView', () => {
 
     wrapper.unmount()
   })
+
 })

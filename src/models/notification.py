@@ -3,44 +3,38 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     Boolean,
     DateTime,
     Enum,
-    ForeignKey,
     Index,
     Integer,
     String,
     Text,
-    UniqueConstraint,
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column
 
 from src.core.database import Base
 from src.utils.timezone import get_current_time
 
 
-if TYPE_CHECKING:
-    from src.models.user import User
-
-
 class Notification(Base):
-    """Notification model for storing user notifications"""
+    """A message addressed to one username.
+
+    ``user_id`` is a username but deliberately not a foreign key: recipients
+    come from two identity spaces - business users synced from the git
+    providers, and login accounts (``auth_user``) that may never have been
+    synced - and one constraint on ``user`` cannot admit both.
+    """
 
     __tablename__ = "notification"
 
     # Primary key
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
 
-    # Foreign key to user
-    user_id: Mapped[str] = mapped_column(
-        String(64),
-        ForeignKey("user.username", ondelete="CASCADE"),
-        nullable=False,
-        index=True,
-    )
+    # Recipient username (business user or login account)
+    user_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
 
     # Notification content
     type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
@@ -70,9 +64,6 @@ class Notification(Base):
     )
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-
-    # Relationships
-    user: Mapped[User] = relationship("User", back_populates="notifications")
 
     # Indexes
     __table_args__ = (
@@ -105,60 +96,4 @@ class Notification(Base):
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "read_at": self.read_at.isoformat() if self.read_at else None,
             "expires_at": self.expires_at.isoformat() if self.expires_at else None,
-        }
-
-
-class NotificationPreference(Base):
-    """Notification preference model for user notification settings"""
-
-    __tablename__ = "notification_preference"
-
-    # Primary key
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-
-    # Foreign key to user
-    user_id: Mapped[str] = mapped_column(
-        String(64),
-        ForeignKey("user.username", ondelete="CASCADE"),
-        nullable=False,
-    )
-
-    # Preference configuration
-    notification_type: Mapped[str] = mapped_column(String(50), nullable=False)
-    channel_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-    email_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-    in_app_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-    slack_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-
-    # Timestamps
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        nullable=False,
-        default=get_current_time,
-        onupdate=get_current_time,
-    )
-
-    # Relationships
-    user: Mapped[User] = relationship("User", back_populates="notification_preferences")
-
-    # Constraints
-    __table_args__ = (
-        UniqueConstraint("user_id", "notification_type", name="unique_user_notification_type"),
-        Index("idx_notification_pref_user", "user_id"),
-    )
-
-    def __repr__(self) -> str:
-        return f"<NotificationPreference(user={self.user_id}, type={self.notification_type})>"
-
-    def to_dict(self) -> dict:
-        """Convert preference to dictionary"""
-        return {
-            "id": self.id,
-            "user_id": self.user_id,
-            "notification_type": self.notification_type,
-            "channel_enabled": self.channel_enabled,
-            "email_enabled": self.email_enabled,
-            "in_app_enabled": self.in_app_enabled,
-            "slack_enabled": self.slack_enabled,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }

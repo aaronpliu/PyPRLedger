@@ -7,6 +7,62 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.46.1.0] - 2026-12-10
+
+**Backend Version**: 1.46.1
+**Frontend Version**: 1.43.0
+
+### Fixed
+- Settings: a saved value whose key names a credential (`api_key`, `secret`, `password`, `token`, `credential`) is written to the audit log masked as `*****`. A cleared setting stays visibly empty, so it reads as cleared rather than as set to a hidden value. The log is copied and shipped far more widely than the database the value belongs to
+- App Diff compares the releases in the order they were picked, not in the order their dates put them. One version is often built several times (`1.2.3-1001`, `1.2.3-1002`) and a later build can carry the earlier date, so the date decided the direction: the pair was read the wrong way round and the commits between the two builds went missing. Each pair now runs from the release picked first to the one picked next, and the dates ride along for display only. The cached answer is keyed by that order as well, so the same two refs the other way round is a new comparison rather than a hit on the reverse one
+- App Diff and the dependency graph: Refresh now asks the dependency database again instead of answering from the cached graph. A tag can be moved to a later commit and built again, which changes the record held under that same ref - until now the cached graph (an hour by default) kept the previous build, so the page reported dependency versions that were no longer at that tag, and App Diff's own Refresh never reached that cache at all. `/release/dependency-graph/read` takes the same `refresh` flag. A rebuild can only appear once the database answers with the newest build for the ref; the contract now states that requirement explicitly
+
+---
+
+## [1.46.0] - 2026-12-09
+
+**Backend Version**: 1.46.0
+**Frontend Version**: 1.43.0
+
+### Added
+- The HTTP email provider's call document is now edited at runtime instead of in code. URL, method, headers, payload and timeout live in the `email_delivery` system setting under `/myadmin/settings`, every field optional and falling back to its environment value, so a deployment can retarget the gateway without a rebuild. `{{token}}` resolves `EMAIL_API_TOKEN` at send time and is never stored or returned, and the payload placeholders are a closed set validated on save
+- The Email Delivery editor reports JSON validity in its status bar with line and column, offers Format JSON, and marks unsaved changes. It shows whether the document is the environment default or a saved configuration, and Reset asks for confirmation and deletes the stored row rather than pinning today's defaults
+
+### Fixed
+- Notifications claimed `channel="email"` even when no email left the system. The stored channel now reflects what actually reached the reader: with the type's email switch off, no recipient address, or no configured provider the row is created as `in_app`, and only a deliverable email is recorded as `email`
+- Review assignment, review completion, delegation expiry, PAT expiry and system alerts each send their own subject and body through the configured gateway, rather than sharing one generic message
+
+### Changed
+- Notification preference defaults and the admin API now expose only the per-type email switch. The retired `in_app_enabled`, `slack_enabled` and `channel_enabled` keys are gone from the backend schema, the frontend types and the settings page; legacy payloads that still carry them keep loading, and email gating reads `email_enabled` alone
+
+### Documentation
+- The notification configuration guide documents the runtime-editable call document, the placeholder set and the `in_app` fallback, and marks Slack as planned rather than implemented. The OpenSpec `email-delivery` spec records the new requirements
+
+---
+
+## [1.45.0] - 2026-12-08
+
+**Backend Version**: 1.45.0
+**Frontend Version**: 1.42.0
+
+### Added
+- Email delivery now has a provider abstraction with SMTP and a generic HTTP email API. SMTP wins when both are configured; otherwise the HTTP API is used, and with neither configured email is skipped instead of failing the notification. Delivery failures stay isolated from the request, with counters and latency metrics, and the configuration guide documents both paths
+- Delegation expiry and personal access token expiry now emit email notices. PAT reminders fire seven days before expiry and are deduplicated per token, so the periodic cleanup cannot warn twice
+- The sign-in landing page gained a subtle animation and a copyright line
+
+### Fixed
+- The App Diff HTML report printed its generated timestamp and commit dates in UTC while the on-screen export used the viewer's local timezone. Reports now render in the configured application timezone, and callers can pass `?timezone=Asia/Shanghai` (any IANA name) to match a specific UI locale; invalid names are rejected with 400. The download filename uses the same timezone
+
+### Changed
+- Notification preferences moved from user self-service to a system-wide admin setting. `/myadmin/settings` now hosts one email switch per notification type plus a Send Test Email button, stored in `system_settings` under `notification_preferences`; reads and writes require `manage settings`, so only system administrators can change them and users can no longer silence important notices by leaving an option off
+- The user-level preference API, SQLAlchemy model, menu entry, page and translated labels were removed; the old bookmark path now redirects to admin settings. Email gating reads the administrator's switches and fails open if the setting cannot be read, so a settings-store outage does not suppress notifications
+- The notification menu is a single Inbox entry again; preferences are no longer a user-facing submenu
+
+### Documentation
+- OpenSpec now records the email-delivery design and the synced `email-delivery` spec; the notification configuration guide and PRD were updated to describe admin-managed preferences and the admin-only test endpoint
+
+---
+
 ## [1.44.1] - 2026-12-03
 
 **Backend Version**: 1.44.1

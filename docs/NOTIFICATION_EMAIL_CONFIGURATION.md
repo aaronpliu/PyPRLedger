@@ -8,8 +8,8 @@ This guide explains how to configure the notification system and email delivery 
 
 The notification system supports multiple delivery channels:
 - ✅ **In-App Notifications** (default, always enabled)
-- 📧 **Email Notifications** (requires SMTP configuration)
-- 💬 **Slack Notifications** (requires webhook configuration)
+- 📧 **Email Notifications** (SMTP first, otherwise an internal HTTP email API)
+- 💬 **Slack Notifications** (planned; no sender is implemented yet)
 
 ---
 
@@ -58,7 +58,10 @@ EMAIL_FROM_NAME=PyPRLedger Notifications
 # Security Settings
 SMTP_USE_TLS=True                 # Use TLS encryption (recommended)
 SMTP_USE_SSL=False                # Use SSL instead of TLS (alternative)
+EMAIL_TIMEOUT_SECONDS=10           # SMTP send timeout
 ```
+
+SMTP takes priority. When `SMTP_HOST` and `EMAIL_FROM` are both set, the HTTP API below is ignored.
 
 #### **Common SMTP Providers**
 
@@ -109,7 +112,11 @@ SMTP_USE_SSL=False
 
 ---
 
-### **3. Slack Integration**
+### **3. Slack Integration** (planned, not implemented)
+
+No Slack sender exists yet, so the settings in this section are reserved and
+deliver nothing. The steps below are the intended setup, kept for when the
+sender lands.
 
 To enable Slack notifications, create a webhook:
 
@@ -144,50 +151,143 @@ SLACK_ENABLED=True
 
 ---
 
+### **3. HTTP Email API Configuration**
+
+When SMTP is not configured, PyPRLedger can send email through an internal third-party API. Configure:
+
+```bash
+EMAIL_API_URL=https://mail-gateway.internal/generic/email
+EMAIL_API_TOKEN=optional-bearer-token
+EMAIL_API_MAIL_FROM=no_reply@x.com
+EMAIL_API_TIMEOUT_SECONDS=10
+EMAIL_API_VERIFY_TLS=True
+EMAIL_API_REQUESTED_BY=PyPRLedger
+```
+
+The variables above are the **defaults and the secret**. The call itself is a
+system setting, because the gateway is third-party: its address, its method, its
+auth header and its field names change on its own schedule, and following that
+change should be an edit rather than a release.
+
+A fresh installation makes exactly the call earlier versions hardcoded:
+
+```json
+{
+  "url": "https://mail-gateway.internal/generic/email",
+  "method": "POST",
+  "headers": {
+    "Content-Type": "application/json",
+    "Authorization": "Bearer {{token}}"
+  },
+  "payload": {
+    "recipientList": "{{to}}",
+    "mailFrom": "{{from}}",
+    "subject": "{{subject}}",
+    "mailBody": "{{html_base64}}",
+    "rawMailBodyFormat": 1,
+    "isMailBodyHtml": true,
+    "Base64Attachments": "{{attachments_json}}",
+    "requestedBy": "{{requested_by}}"
+  },
+  "timeout_seconds": 10
+}
+```
+
+Edit it in Administration → System Settings → Notification Preferences → Email
+delivery, or through `GET/PUT /api/v1/rbac/settings/email-delivery` (requires
+`manage settings`). The response always shows the resolved document, so a field
+left out is visible at the value the environment gives it.
+
+**The document is sparse.** Omitted fields fall back to the environment:
+`url` → `EMAIL_API_URL`, `method` → `POST`, `headers` → `Content-Type` plus
+`Authorization: Bearer {{token}}` when a token is set, `payload` → the built-in
+body, `timeout_seconds` → `EMAIL_API_TIMEOUT_SECONDS`. `headers` is the whole
+set when defined: define it and the default `Authorization` is gone, so a vendor
+that wants `X-Api-Key` instead is a header edit.
+
+### Who owns which value now
+
+| Variable | Role |
+|---|---|
+| `EMAIL_API_TOKEN` | Still the secret. `{{token}}` reads it; it is never stored in the setting nor returned by the API. |
+| `EMAIL_API_URL` | The default `url`, used while the document does not set one. |
+| `EMAIL_API_TIMEOUT_SECONDS` | The default `timeout_seconds`. |
+| `EMAIL_API_MAIL_FROM`, `EMAIL_FROM`, `EMAIL_FROM_NAME` | Sender identity behind `{{from}}` and `{{from_name}}`; not part of the call document. |
+| `EMAIL_API_REQUESTED_BY` | Fallback for `{{requested_by}}` when a notification names no type. |
+| `EMAIL_API_VERIFY_TLS` | Transport safety, deliberately not editable from the page. |
+
+Nothing has to be removed from `.env`: a container that has never opened the
+page makes exactly the call those variables describe, and they remain the
+fallback if a saved document is unusable.
+
+The stored document wins wherever it sets a field, which is the one behaviour to
+keep in mind: once `url` is saved, changing `EMAIL_API_URL` no longer affects
+delivery until that field is cleared. **Restore environment defaults** (the
+button, or `DELETE /api/v1/rbac/settings/email-delivery`) deletes the row, so
+every field follows the environment again - it does not write a copy of the
+current defaults into the database, which would pin today's values.
+
+`{{token}}` in a header is replaced with `EMAIL_API_TOKEN` when the mail is sent;
+the token itself never appears in the setting or in the API response.
+
+Body placeholders are a closed set:
+
+| Placeholder | Value |
+|---|---|
+| `{{to}}` | recipients joined with a comma, no space |
+| `{{to_list_json}}` | recipients as a JSON array |
+| `{{subject}}` | subject line |
+| `{{html}}` / `{{html_base64}}` | HTML body, raw or base64 |
+| `{{text}}` / `{{text_base64}}` | text body, raw or base64 |
+| `{{from}}` / `{{from_name}}` | sender address and display name |
+| `{{requested_by}}` | the notification type that asked for the mail |
+| `{{attachments_json}}` | attachments as `[{"filename": ..., "content": ...}]` |
+
+A value that is exactly one placeholder keeps the placeholder's type, so
+`"Base64Attachments": "{{attachments_json}}"` posts an array; inside a longer
+string the value is substituted as text. Keys are literal - a dynamic field
+*name* is not something a template can produce.
+
+Validation happens when saving: a body that is not an object, an unknown or
+malformed placeholder, a URL that is not http(s), a method other than
+POST/PUT/PATCH, an unusable header name, a header placeholder other than
+`{{token}}`, or a timeout outside 1-60 seconds is a 400, and the stored document
+is left untouched. A stored document that becomes unusable (hand-edited, or
+naming a placeholder a later version retired) falls back to the built-in body
+instead of failing a delivery in the background.
+
+If `EMAIL_API_MAIL_FROM` is empty, `EMAIL_FROM` is used. Redirects are not followed, TLS verification is on by default, and failed SMTP delivery does not fall back to the API.
+
+---
+
 ## 🔧 Testing Configuration
 
 ### **Test Email Delivery**
 
-Once SMTP is configured, test it:
+Use the application's own provider selection, so the result reflects the SMTP-first / API-second rule:
 
-```python
-# Create a test script: scripts/test_email.py
-import asyncio
-import aiosmtplib
-from src.core.config import settings
-
-
-async def test_smtp():
-    """Test SMTP connection"""
-    try:
-        message = f"""\
-Subject: Test Email from PyPRLedger
-From: {settings.EMAIL_FROM}
-To: test@example.com
-
-This is a test email from PyPRLedger notification system.
-If you receive this, SMTP is configured correctly!
-"""
-
-        await aiosmtplib.send(
-            message,
-            hostname=settings.SMTP_HOST,
-            port=settings.SMTP_PORT,
-            username=settings.SMTP_USERNAME,
-            password=settings.SMTP_PASSWORD,
-            start_tls=settings.SMTP_USE_TLS,
-        )
-        print("✅ Email sent successfully!")
-    except Exception as e:
-        print(f"❌ Failed to send email: {e}")
-
-
-asyncio.run(test_smtp())
-```
-
-Run with:
 ```bash
-uv run python scripts/test_email.py
+uv run python - <<'PY'
+import asyncio
+
+from src.services.email.models import EmailMessage
+from src.services.email.service import EmailService
+
+
+async def main():
+    result = await EmailService().send(
+        EmailMessage(
+            recipients=["test@example.com"],
+            subject="Test Email from PyPRLedger",
+            html_body="<p>SMTP or API configuration is working.</p>",
+            text_body="SMTP or API configuration is working.",
+        )
+    )
+    print(result)
+
+
+asyncio.run(main())
+PY
 ```
 
 ### **Test Slack Webhook**
@@ -207,25 +307,43 @@ If successful, you'll see the message in your Slack channel.
 | Feature | Status | Notes |
 |---------|--------|-------|
 | In-App Notifications | ✅ Working | Default, no config needed |
-| Email Notifications | ⏳ Ready | Requires SMTP config |
-| Slack Notifications | ⏳ Ready | Requires webhook config |
+| Email Notifications | ✅ Working | SMTP first, otherwise configured HTTP API |
+| Slack Notifications | ⏳ Planned | No sender yet; `SLACK_*` settings are reserved |
 | Daily Digest | ⏳ Planned | Future enhancement |
 | Browser Push | ⏳ Planned | Future enhancement |
 
 ---
 
-## 🚀 Enabling Email/Slack Notifications
+## 🚀 Enabling Email Notifications
 
-Currently, the system only sends **in-app notifications**. To enable email/Slack:
+Email notifications are sent when a notification is created with `channel="email"`. Delivery uses this order:
 
-1. **Configure SMTP/Slack** in `.env` (as shown above)
-2. **Update notification service** to check preferences and send via configured channels
-3. **Restart backend server**:
-   ```bash
-   uv run uvicorn src.main:app --reload
-   ```
+1. SMTP when `SMTP_HOST` and `EMAIL_FROM` are both set.
+2. HTTP API when SMTP is not configured and `EMAIL_API_URL` is set.
+3. No outbound delivery when neither is configured; a warning is logged.
 
-**Note**: The notification preference system is already in place. Users can configure their preferences at `/notifications/preferences` once email/Slack integration is fully implemented.
+An email that is disabled by the admin preference for its type, that has no
+address to go to, or that has no configured provider is still written as a
+notification: it is stored and returned with `channel="in_app"`, and the
+created-notification metric counts `in_app`. The record therefore reports the
+channel that actually reached the user, never a delivery that was refused.
+
+All five notification types request email, each with its own subject and body:
+
+| Type | Subject | Emailed |
+|---|---|---|
+| `review_assigned` | `New Review Assigned: PR #<id>` | Yes |
+| `review_completed` | `Review Completed: PR #<id>` | Yes |
+| `delegation_expiry` | `Delegation expiring/expired: <role>` | Yes |
+| `pat_expiry` | `Personal access token expiring` | Yes |
+| `system_alert` | `AI review failed: PR #<id>` | Yes |
+
+Turning off a type's email switch does not remove the in-app record; it only
+stops the mail.
+
+Email delivery runs in a background task, so a slow or unreachable provider never blocks the request that created the notification. The in-app notification is still written first.
+
+**Note**: Failed SMTP delivery does not automatically retry through the HTTP API. Configure only the intended production path, or both with the understanding that SMTP has priority.
 
 ---
 
@@ -305,7 +423,7 @@ SLACK_ENABLED=False
 
 ### **Production**
 ```bash
-# Full email and Slack integration
+# Full email integration (Slack settings are reserved until a sender exists)
 NOTIFICATION_RETENTION_DAYS=90
 NOTIFICATION_MAX_PER_DAY=200
 

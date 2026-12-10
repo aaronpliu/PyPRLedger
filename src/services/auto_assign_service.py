@@ -329,7 +329,7 @@ class AutoTaskAssignmentService:
                 related_id=str(review_base.pull_request_id),
                 related_type="pull_request",
                 priority="high",
-                channel="in_app",
+                channel="email",
             )
             await self.notification_service.create_notification(
                 db=db, notification_data=notification_data

@@ -13,6 +13,7 @@ from src.core.exceptions import ForbiddenException, ValidationException
 from src.models.rbac import UserRoleAssignment
 from src.models.role import Role
 from src.models.system_setting import SystemSetting
+from src.utils.log import redact_setting_value
 from src.utils.timezone import get_current_time, utc_to_local
 
 
@@ -1003,7 +1004,7 @@ class RBACService:
                             related_id=str(assignment.id),
                             related_type="delegation",
                             priority=priority,
-                            channel="in_app",
+                            channel="email",
                         ),
                     )
                     created += 1
@@ -1192,7 +1193,10 @@ class RBACService:
             # Step 1: Try Redis cache first
             cached_value = await redis_client.get(cache_key)
             if cached_value is not None:
-                logger.debug(f"Cache hit for setting '{setting_key}': {cached_value}")
+                logger.debug(
+                    f"Cache hit for setting '{setting_key}': "
+                    f"{redact_setting_value(setting_key, cached_value)}"
+                )
                 return cached_value
 
             # Step 2: Cache miss - read from database
@@ -1208,12 +1212,16 @@ class RBACService:
                 # Found in database - cache it
                 value = setting.setting_value
                 await redis_client.setex(cache_key, 86400 * 365, value)  # Cache for 1 year
-                logger.info(f"Loaded setting '{setting_key}' from database: {value}")
+                logger.info(
+                    f"Loaded setting '{setting_key}' from database: "
+                    f"{redact_setting_value(setting_key, value)}"
+                )
                 return value
 
             # Step 3: Setting doesn't exist - create with default value
             logger.info(
-                f"Setting '{setting_key}' not found, creating with default: {default_value}"
+                f"Setting '{setting_key}' not found, creating with default: "
+                f"{redact_setting_value(setting_key, default_value)}"
             )
             new_setting = SystemSetting(
                 setting_key=setting_key,
@@ -1227,7 +1235,10 @@ class RBACService:
 
             # Cache the default value
             await redis_client.setex(cache_key, 86400 * 365, default_value)
-            logger.info(f"Created and cached default setting '{setting_key}': {default_value}")
+            logger.info(
+                f"Created and cached default setting '{setting_key}': "
+                f"{redact_setting_value(setting_key, default_value)}"
+            )
             return default_value
 
         except Exception as e:
@@ -1282,15 +1293,46 @@ class RBACService:
         await self.db.commit()
         await self.db.refresh(setting)
 
+        # The audit line is written before the cache refresh and independently of
+        # it: the database is already committed, and a cache failure must not also
+        # erase the record of who changed what.
+        logger.info(
+            f"Updated setting '{setting_key}': "
+            f"'{redact_setting_value(setting_key, old_value)}' -> "
+            f"'{redact_setting_value(setting_key, setting_value)}' (by user {updated_by})"
+        )
+
         # Step 2: Update Redis cache
         try:
             await redis_client.setex(cache_key, 86400 * 365, setting_value)
-            logger.info(
-                f"Updated setting '{setting_key}': '{old_value}' -> '{setting_value}' "
-                f"(by user {updated_by})"
-            )
         except Exception as e:
             logger.error(f"Failed to update Redis cache for setting '{setting_key}': {e}")
             # Database is already updated, so we continue but log the error
 
         return setting
+
+    async def delete_setting(self, setting_key: str) -> bool:
+        """Remove a setting, returning it to whatever supplies its default.
+
+        The cache is dropped with the row: leaving a cached copy behind would
+        keep answering with a value the database no longer holds.
+        """
+        from src.utils.redis import get_redis_client
+
+        stmt = select(SystemSetting).where(SystemSetting.setting_key == setting_key)
+        result = await self.db.execute(stmt)
+        setting = result.scalar_one_or_none()
+
+        if setting is None:
+            return False
+
+        await self.db.delete(setting)
+        await self.db.commit()
+
+        try:
+            await get_redis_client().delete(f"system:settings:{setting_key}")
+        except Exception as e:
+            logger.error(f"Failed to clear Redis cache for setting '{setting_key}': {e}")
+
+        logger.info(f"Deleted setting '{setting_key}'")
+        return True

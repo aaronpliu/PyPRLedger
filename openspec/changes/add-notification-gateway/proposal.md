@@ -1,3 +1,10 @@
+> Status note (2026-12-08): notification preferences are now admin-managed in
+> `system_settings` (key `notification_preferences`) through
+> `/rbac/settings/notification-preferences`. The user-level `NotificationPreference`
+> model/table and `NotificationPreferenceView.vue` have been removed. References
+> below to those artifacts are historical and must be reworked before this change
+> is applied.
+
 ## Why
 
 The instance produces notifications, but they never leave it. A reviewer is told about a PR in the bell menu of a page they have to open anyway, and the people who need the news most — a release manager waiting on a tag, a product owner who has no account — are told nothing at all.
@@ -41,6 +48,7 @@ Two structural obstacles confirm the need for a layer:
 
 ## Impact
 
+- **Related change**: `add-email-api-provider` adds the environment-driven SMTP-first / HTTP API email provider layer that this gateway can reuse when it lands. It does not replace the durable outbox or connector registry planned here.
 - **Models / migration**: new `notification_endpoint`, `notification_template`, `notification_subscription`, `notification_delivery`; `notification.channel` `ENUM` → `VARCHAR(32)`; `notification_preference` gains a per-channel dimension (the three fixed booleans no longer describe a set of channels).
 - **Services**: new package `src/services/notification/` (dispatcher, outbox worker, recipients, rendering, connectors). `NotificationService` keeps its role as the in-app writer and becomes one connector's sink.
 - **Call sites**: `auto_assign_service.py` and `multi_reviewer_service.py` switch to `notify(event)`; behaviour for in-app recipients is unchanged.

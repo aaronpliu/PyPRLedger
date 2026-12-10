@@ -174,6 +174,54 @@ async def test_the_graph_is_served_from_the_cache_the_second_time():
     assert cache.writes == 1
 
 
+def _release_info(dependencies: dict[str, str]) -> dict[str, Any]:
+    return {
+        "app_name": MOCK_APP_NAME,
+        "tagOrBranch": MOCK_TAG,
+        "created_at": "2026-09-30 10:30:00",
+        "dependencies": dependencies,
+        "packages": [],
+    }
+
+
+class _RebuiltClient:
+    """A database whose record for one tag changes between two builds."""
+
+    def __init__(self) -> None:
+        self.reads = 0
+        self.record = _release_info({"mcpCore": "0.1.0"})
+
+    async def get_app_release_info(self, app_name: str, tag_or_branch: str) -> dict[str, Any]:
+        self.reads += 1
+        return self.record
+
+
+async def test_a_refresh_reads_the_database_again_and_replaces_the_cached_graph():
+    """A tag can be moved and rebuilt, so the record under the same name can change."""
+
+    cache = FakeCache()
+    client = _RebuiltClient()
+    service = DependencyGraphService(cache=cache, client=client)
+
+    first = await build(service)
+    # the tag is moved and built again with a newer module version
+    client.record = _release_info({"mcpCore": "0.2.0"})
+
+    cached = await build(service)
+    refreshed = await service.build(
+        app_name=MOCK_APP_NAME,
+        project_key="CORE",
+        repository_slug="app",
+        ref=MOCK_TAG,
+        refresh=True,
+    )
+
+    assert cached == first
+    assert client.reads == 2
+    assert refreshed["packages"][0]["dependencies"] == {"mcpCore": "0.2.0"}
+    assert cache.writes == 2
+
+
 async def test_an_application_the_database_does_not_know_is_reported():
     service = DependencyGraphService(cache=FakeCache(), client=UnknownClient())
 

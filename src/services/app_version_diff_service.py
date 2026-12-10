@@ -3,9 +3,9 @@
 Compares two or more releases of one application, the application itself among them.
 
 Each release is read from the dependency source - the same one the Release
-Dependency Graph draws from - and the releases are placed on their datetime
-timeline. Every adjacent pair on that timeline is then compared entry by entry -
-the application's own version first, then each dependency it declares: the same
+Dependency Graph draws from - and the releases stay in the order they were chosen.
+Every adjacent pair in that order is then compared entry by entry - the
+application's own version first, then each dependency it declares: the same
 question a repository comparison asks about one repository at two refs, asked
 about one entry at two versions.
 
@@ -82,7 +82,7 @@ from src.utils.redis import RedisCache
 
 logger = get_logger(__name__)
 
-CACHE_KEY_VERSION = "v1"
+CACHE_KEY_VERSION = "v2"
 CACHE_TYPE = "app_version_diff"
 
 # The application itself is the graph's root, and the dependencies it declares
@@ -329,9 +329,9 @@ class AppVersionDiffService:
                 not compared rather than quietly dropped
 
         Returns:
-            The releases in datetime order, the version matrix, and one comparison
-            per adjacent pair - the application's own refs, and then each
-            dependency that moved.
+            The releases in the order they were chosen, the version matrix, and one
+            comparison per adjacent pair - the application's own refs, and then
+            each dependency that moved.
         """
         provider_name = resolve_provider_name(request.git_provider)
         budget = self._package_budget(request)
@@ -345,7 +345,7 @@ class AppVersionDiffService:
         self.metrics.increment_cache_miss(CACHE_TYPE)
 
         reads = await self._read_releases(request, app_name, provider_name)
-        release_entries = await self._place_on_timeline(request, reads, provider_name)
+        release_entries = await self._ordered_releases(request, reads, provider_name)
 
         rows = self._build_matrix(release_entries, app_name)
         intervals = self._compare_intervals(release_entries, rows)
@@ -464,7 +464,7 @@ class AppVersionDiffService:
         therefore all-unchanged - result.
         """
         reads: list[dict[str, Any]] = []
-        for index, ref in enumerate(request.refs):
+        for ref in request.refs:
             try:
                 graph = await self.graph_service.build(
                     app_name=app_name,
@@ -472,6 +472,9 @@ class AppVersionDiffService:
                     repository_slug=request.repository_slug,
                     ref=ref,
                     git_provider=provider_name,
+                    # a refresh asks the database again, not just this cache: a tag
+                    # rebuilt after a move holds a newer record under the same name
+                    refresh=request.refresh,
                 )
             except DependencyGraphNotFoundException:
                 logger.info(
@@ -481,7 +484,6 @@ class AppVersionDiffService:
                 reads.append(
                     {
                         "ref": ref,
-                        "index": index,
                         "has_record": False,
                         "declared": {},
                         "app_version": None,
@@ -493,7 +495,6 @@ class AppVersionDiffService:
             reads.append(
                 {
                     "ref": ref,
-                    "index": index,
                     "has_record": True,
                     "declared": self._declared_dependencies(graph),
                     # the application's own version, which is the key its record is held under
@@ -523,62 +524,54 @@ class AppVersionDiffService:
         return {str(name): str(version) for name, version in declared.items()}
 
     # ------------------------------------------------------------------ #
-    # Placing the releases on their timeline
+    # The order the releases are compared in
     # ------------------------------------------------------------------ #
 
-    async def _place_on_timeline(
+    async def _ordered_releases(
         self,
         request: AppVersionDiffRequest,
         reads: list[dict[str, Any]],
         provider_name: str,
     ) -> list[dict[str, Any]]:
-        """Order the releases by release datetime, never by the order supplied.
+        """Keep the releases in the order they were chosen.
+
+        The dates never decide which release comes first. One version can be built
+        several times under tags that share its number, and the later build is not
+        necessarily the later release - 3.14.0-Build23022 can be dated before
+        3.14.0-Build23021. The reader picked the two ends and the pairs between
+        them, so that is the direction the comparison runs in; dates are carried
+        for display only.
 
         The datetime is the dependency record's own timestamp when there is one,
         otherwise the tag's date as the git provider reports it. A release with
-        neither keeps its position among the other such releases, at the end -
-        where a branch without a record naturally falls.
+        neither stays undated rather than being given a date it does not have.
         """
-        entries: list[dict[str, Any]] = []
-        for read in reads:
-            recorded = _to_epoch(read["recorded_at"])
-            entries.append(
-                {
-                    **read,
-                    "sort_key": recorded,
-                    "released_at": str(read["recorded_at"]) if read["recorded_at"] else None,
-                }
-            )
+        entries: list[dict[str, Any]] = [
+            {
+                **read,
+                "released_at": str(read["recorded_at"]) if read["recorded_at"] else None,
+            }
+            for read in reads
+        ]
 
-        if any(entry["sort_key"] is None for entry in entries):
+        if any(entry["released_at"] is None for entry in entries):
             tag_dates = await self._tag_dates(request, provider_name)
             for entry in entries:
-                if entry["sort_key"] is not None:
+                if entry["released_at"] is not None:
                     continue
                 tag_date = tag_dates.get(entry["ref"])
-                if tag_date is None:
-                    continue
-                entry["sort_key"] = tag_date[0]
-                entry["released_at"] = tag_date[1]
+                if tag_date is not None:
+                    entry["released_at"] = tag_date
 
-        # Dated releases first, in date order; the undated ones keep the order
-        # they were chosen in instead of being given a date they do not have.
-        return sorted(
-            entries,
-            key=lambda entry: (
-                entry["sort_key"] is None,
-                entry["sort_key"] or 0.0,
-                entry["index"],
-            ),
-        )
+        return entries
 
     async def _tag_dates(
         self, request: AppVersionDiffRequest, provider_name: str
-    ) -> dict[str, tuple[float, str]]:
-        """Tag dates by tag name, so a release without a record can still be placed.
+    ) -> dict[str, str]:
+        """Tag dates by tag name, so a release without a record still shows one.
 
         Best effort: a provider that cannot be listed leaves the releases it would
-        have dated undated, which the ordering already handles.
+        have dated undated, which the response reports as such.
         """
         try:
             provider = self._provider_factory(provider_name)
@@ -597,13 +590,13 @@ class AppVersionDiffService:
             )
             return {}
 
-        dates: dict[str, tuple[float, str]] = {}
+        dates: dict[str, str] = {}
         for entry in entries:
             name = str(entry.get("name") or "").strip()
             moment = _to_epoch_ms(entry.get("date"))
             if not name or moment is None:
                 continue
-            dates[name] = (moment, datetime.fromtimestamp(moment, tz=UTC).date().isoformat())
+            dates[name] = datetime.fromtimestamp(moment, tz=UTC).date().isoformat()
         return dates
 
     # ------------------------------------------------------------------ #
@@ -1057,8 +1050,10 @@ class AppVersionDiffService:
         provider_name: str,
         budget: PackageBudget,
     ) -> str:
-        """Keyed by the set of releases, so the order they were chosen in is not a key.
+        """Keyed by the releases in the order they were chosen.
 
+        The order is a key because it decides what is compared with what: the same
+        two refs the other way round are the other direction and the other pair.
         Whether the code axis was read is part of the key: a comparison answered
         without the commits is not the answer to a request that asked for them. So is
         how deep the reading went - a response that carried six package comparisons is
@@ -1073,7 +1068,7 @@ class AppVersionDiffService:
             str(request.include_code),
             str(budget.per_pair),
             str(budget.page_total),
-            *sorted(request.refs),
+            *request.refs,
         ]
         digest = hashlib.sha256("|".join(str(part) for part in parts).encode()).hexdigest()
         return f"{CACHE_TYPE}:{CACHE_KEY_VERSION}:{digest[:32]}"
@@ -1105,27 +1100,6 @@ class AppVersionDiffService:
 # ---------------------------------------------------------------------- #
 # Datetime helpers
 # ---------------------------------------------------------------------- #
-
-
-def _to_epoch(value: Any) -> float | None:
-    """A record's timestamp as an epoch, or nothing when it is not one."""
-    if value is None or isinstance(value, bool):
-        return None
-    if isinstance(value, int | float):
-        return _to_epoch_ms(value)
-    if not isinstance(value, str):
-        return None
-
-    text = value.strip()
-    if not text:
-        return None
-    try:
-        moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    if moment.tzinfo is None:
-        moment = moment.replace(tzinfo=UTC)
-    return moment.timestamp()
 
 
 def _to_epoch_ms(value: Any) -> float | None:

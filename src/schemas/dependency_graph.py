@@ -36,6 +36,14 @@ class DependencyGraphRequest(BaseModel):
     workspace_slug: str | None = Field(
         default=None, description="Bitbucket Cloud only: workspace holding the repository"
     )
+    refresh: bool = Field(
+        default=False,
+        description=(
+            "Read the dependency database again instead of the cached graph. A tag can be "
+            "moved to a later commit and built again, which changes the record held under "
+            "the same ref - this is how a reader who knows that happened asks for it."
+        ),
+    )
 
 
 class DependencyGraphResponse(BaseModel):

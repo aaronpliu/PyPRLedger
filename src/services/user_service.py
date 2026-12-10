@@ -3,7 +3,7 @@ import json
 import logging
 from typing import Any
 
-from sqlalchemy import and_, desc, func, select
+from sqlalchemy import and_, delete, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -13,6 +13,7 @@ from src.core.exceptions import (
     UserAlreadyExistsException,
     UserNotFoundException,
 )
+from src.models.notification import Notification
 from src.models.user import User
 from src.schemas.user import (
     UserCreate,
@@ -436,6 +437,7 @@ class UserService:
         email_address = user.email_address
         is_reviewer = user.is_reviewer
 
+        await db.execute(delete(Notification).where(Notification.user_id == username))
         await db.delete(user)
         await db.commit()
 
@@ -476,6 +478,7 @@ class UserService:
 
         username = auth_user.username
 
+        await db.execute(delete(Notification).where(Notification.user_id == username))
         await db.delete(auth_user)
         await db.commit()
 

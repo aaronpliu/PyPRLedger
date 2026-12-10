@@ -77,10 +77,19 @@ class DependencyGraphService:
         repository_slug: str,
         ref: str,
         git_provider: str | None = None,
+        refresh: bool = False,
     ) -> dict[str, Any]:
-        """The dependency graph of one ref, served from the cache when it is there."""
+        """The dependency graph of one ref, served from the cache when it is there.
+
+        ``refresh`` reads the database again and replaces the cached answer. A tag
+        is not immutable: it can be moved to a later commit and built again with
+        different dependency versions, and the record for that ref then changes
+        under a name that reads the same. Without this a reader who knows the
+        rebuild happened would still be shown the previous build until the cache
+        expires.
+        """
         cache_key = self._cache_key(project_key, repository_slug, app_name, ref)
-        cached = await self._read_cache(cache_key)
+        cached = None if refresh else await self._read_cache(cache_key)
         if cached:
             self.metrics.increment_cache_hit("dependency_graph")
             return cached

@@ -19,6 +19,13 @@ from src.core.database import get_db_session
 from src.core.permissions import get_current_user_with_token
 from src.models.auth_user import AuthUser
 from src.models.role import Role
+from src.schemas.notification import (
+    NOTIFICATION_PREFERENCE_SETTING_KEY,
+    NOTIFICATION_PREFERENCE_TYPES,
+    AdminNotificationPreferencesUpdate,
+    default_notification_preferences,
+    parse_notification_preferences,
+)
 from src.schemas.rbac import (
     RoleAssignmentRequest,
     RoleAssignmentResponse,
@@ -45,6 +52,8 @@ from src.services.confluence.targets import (
 from src.services.confluence.targets import (
     parse_stored_targets as parse_confluence_targets,
 )
+from src.services.email import delivery as email_delivery
+from src.services.email import payload as email_payload
 from src.services.project_registry_service import ProjectRegistryService
 from src.services.rbac_service import RBACService
 
@@ -969,6 +978,229 @@ async def update_confluence_settings(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to update Confluence settings: {str(e)}",
+        ) from e
+
+
+# ============================================================================
+# Notification Preference Settings Endpoints
+# ============================================================================
+
+
+def _notification_preferences_payload(
+    preferences: dict[str, dict[str, bool]],
+) -> dict:
+    """Return the catalog and the stored switches in one response."""
+    return {
+        "types": [
+            {
+                "notification_type": notification_type,
+                "default_email_enabled": flags["email_enabled"],
+            }
+            for notification_type, flags in default_notification_preferences().items()
+        ],
+        "preferences": preferences,
+    }
+
+
+@router.get(
+    "/settings/notification-preferences",
+    response_model=dict,
+    summary="Get system-wide notification preferences",
+    description=(
+        "Return the supported notification types and their system-wide channel "
+        "switches. Requires manage settings permission."
+    ),
+)
+async def get_notification_preferences(
+    current_user: Annotated[AuthUser, Depends(get_current_user_with_token)],
+    rbac_service: Annotated[RBACService, Depends(get_rbac_service)],
+) -> dict:
+    """Read the admin-managed preferences that gate email delivery."""
+    await rbac_service.require_permission(current_user.id, "manage", "settings")
+
+    try:
+        stored = await rbac_service.get_setting(
+            NOTIFICATION_PREFERENCE_SETTING_KEY,
+            default_value=json.dumps(default_notification_preferences()),
+        )
+        return _notification_preferences_payload(parse_notification_preferences(stored))
+    except Exception as e:
+        logger.error(f"Failed to get notification preferences: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to get notification preferences: {str(e)}",
+        ) from e
+
+
+@router.put(
+    "/settings/notification-preferences",
+    response_model=dict,
+    summary="Update system-wide notification preferences",
+    description=(
+        "Replace the system-wide channel switches for every supported notification "
+        "type. Requires manage settings permission."
+    ),
+)
+async def update_notification_preferences(
+    updates: AdminNotificationPreferencesUpdate,
+    current_user: Annotated[AuthUser, Depends(get_current_user_with_token)],
+    rbac_service: Annotated[RBACService, Depends(get_rbac_service)],
+) -> dict:
+    """Write the admin-managed preferences used when deciding whether to email."""
+    await rbac_service.require_permission(current_user.id, "manage", "settings")
+
+    unknown = set(updates.preferences) - set(NOTIFICATION_PREFERENCE_TYPES)
+    if unknown:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unknown notification types: {', '.join(sorted(unknown))}",
+        )
+
+    preferences = default_notification_preferences()
+    for notification_type, flags in updates.preferences.items():
+        preferences[notification_type] = flags.model_dump()
+
+    try:
+        # The settings store only updates a row it already has; reading one is
+        # how it comes into existence on a fresh installation.
+        await rbac_service.get_setting(
+            NOTIFICATION_PREFERENCE_SETTING_KEY,
+            default_value=json.dumps(default_notification_preferences()),
+        )
+        await rbac_service.update_setting(
+            setting_key=NOTIFICATION_PREFERENCE_SETTING_KEY,
+            setting_value=json.dumps(preferences, ensure_ascii=False),
+            updated_by=current_user.id,
+            description="System-wide notification preferences managed by administrators",
+        )
+        return _notification_preferences_payload(preferences)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
+    except Exception as e:
+        logger.error(f"Failed to update notification preferences: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to update notification preferences: {str(e)}",
+        ) from e
+
+
+def _email_delivery_settings_payload(delivery: dict, is_custom: bool) -> dict:
+    """The call the gateway will receive, and the words that can fill it."""
+    return {
+        "delivery": delivery,
+        "default_delivery": email_delivery.default_delivery_config(),
+        "placeholders": list(email_payload.PLACEHOLDERS),
+        "header_placeholders": list(email_delivery.HEADER_PLACEHOLDERS),
+        "is_custom": is_custom,
+    }
+
+
+@router.get(
+    "/settings/email-delivery",
+    response_model=dict,
+    summary="Get the HTTP email gateway configuration",
+    description=(
+        "Return the URL, method, headers and JSON body the email gateway receives, "
+        "the placeholders they may use, and the environment defaults. Requires "
+        "manage settings permission."
+    ),
+)
+async def get_email_delivery_settings(
+    current_user: Annotated[AuthUser, Depends(get_current_user_with_token)],
+    rbac_service: Annotated[RBACService, Depends(get_rbac_service)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> dict:
+    """Read the admin-managed gateway document, resolved over the environment."""
+    await rbac_service.require_permission(current_user.id, "manage", "settings")
+
+    try:
+        stored = await email_delivery.load_delivery_config(db)
+        return _email_delivery_settings_payload(
+            email_delivery.resolve_delivery_config(stored),
+            bool(stored),
+        )
+    except Exception as e:
+        logger.error(f"Failed to get email delivery settings: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to get email delivery settings: {str(e)}",
+        ) from e
+
+
+@router.put(
+    "/settings/email-delivery",
+    response_model=dict,
+    summary="Update the HTTP email gateway configuration",
+    description=(
+        "Replace the URL, method, headers and JSON body posted to the email "
+        "gateway. Every placeholder is validated when saved. Requires manage "
+        "settings permission."
+    ),
+)
+async def update_email_delivery_settings(
+    setting_data: dict,
+    current_user: Annotated[AuthUser, Depends(get_current_user_with_token)],
+    rbac_service: Annotated[RBACService, Depends(get_rbac_service)],
+) -> dict:
+    """Store a gateway document, rejecting anything that could not be sent."""
+    await rbac_service.require_permission(current_user.id, "manage", "settings")
+
+    try:
+        stored = email_delivery.normalize_delivery_config(setting_data.get("delivery"))
+
+        # The settings store only updates a row it already has; reading one is
+        # how it comes into existence on a fresh installation.
+        await rbac_service.get_setting(email_delivery.SETTING_KEY, default_value="")
+
+        await rbac_service.update_setting(
+            setting_key=email_delivery.SETTING_KEY,
+            setting_value=json.dumps(stored, ensure_ascii=False),
+            updated_by=current_user.id,
+            description=email_delivery.SETTING_DESCRIPTION,
+        )
+        return _email_delivery_settings_payload(
+            email_delivery.resolve_delivery_config(stored),
+            True,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
+    except Exception as e:
+        logger.error(f"Failed to update email delivery settings: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to update email delivery settings: {str(e)}",
+        ) from e
+
+
+@router.delete(
+    "/settings/email-delivery",
+    response_model=dict,
+    summary="Reset the HTTP email gateway configuration",
+    description=(
+        "Remove the saved document so the environment - EMAIL_API_* and the "
+        "built-in body - supplies the call again. Requires manage settings "
+        "permission."
+    ),
+)
+async def reset_email_delivery_settings(
+    current_user: Annotated[AuthUser, Depends(get_current_user_with_token)],
+    rbac_service: Annotated[RBACService, Depends(get_rbac_service)],
+) -> dict:
+    """Return the call to the environment defaults by dropping the row."""
+    await rbac_service.require_permission(current_user.id, "manage", "settings")
+
+    try:
+        await rbac_service.delete_setting(email_delivery.SETTING_KEY)
+        await rbac_service.delete_setting(email_delivery.LEGACY_PAYLOAD_SETTING_KEY)
+        return _email_delivery_settings_payload(
+            email_delivery.resolve_delivery_config(None),
+            False,
+        )
+    except Exception as e:
+        logger.error(f"Failed to reset email delivery settings: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to reset email delivery settings: {str(e)}",
         ) from e
 
 

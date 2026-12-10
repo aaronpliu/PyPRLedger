@@ -7,19 +7,18 @@ import hmac
 import logging
 import secrets
 from datetime import UTC, timedelta
-from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.exceptions import AppException, ErrorCode
+from src.models.auth_user import AuthUser
+from src.models.notification import Notification
 from src.models.personal_access_token import PersonalAccessToken
+from src.schemas.notification import NotificationCreate
+from src.services.notification_service import NotificationService
 from src.utils.redis import get_redis_client
 from src.utils.timezone import get_current_time
-
-
-if TYPE_CHECKING:
-    from src.models.auth_user import AuthUser
 
 
 logger = logging.getLogger(__name__)
@@ -29,6 +28,7 @@ TOKEN_PREFIX = "pat_"
 TOKEN_LENGTH = 64  # bytes
 MAX_TOKENS_PER_USER = 10
 DEFAULT_EXPIRY_DAYS = 90
+PAT_EXPIRY_WARNING_DAYS = 7
 RATE_LIMIT_WINDOW = 3600  # 1 hour
 RATE_LIMIT_MAX = 5  # 5 creations per hour
 
@@ -252,6 +252,79 @@ class PATService:
         )
 
         return True
+
+    async def notify_expiring_tokens(self) -> int:
+        now = get_current_time().replace(tzinfo=None)
+        warning_cutoff = now + timedelta(days=PAT_EXPIRY_WARNING_DAYS)
+        dedupe_cutoff = now - timedelta(days=PAT_EXPIRY_WARNING_DAYS)
+
+        result = await self.db.execute(
+            select(PersonalAccessToken, AuthUser.username)
+            .join(AuthUser, AuthUser.id == PersonalAccessToken.auth_user_id)
+            .where(PersonalAccessToken.is_active.is_(True))
+            .where(PersonalAccessToken.expires_at.isnot(None))
+            .where(PersonalAccessToken.expires_at >= now)
+            .where(PersonalAccessToken.expires_at <= warning_cutoff)
+            .order_by(PersonalAccessToken.expires_at)
+        )
+        rows = result.all()
+        notification_service = NotificationService()
+        notified = 0
+
+        for token, username in rows:
+            existing = await self.db.execute(
+                select(Notification.id)
+                .where(Notification.type == "pat_expiry")
+                .where(Notification.related_type == "pat")
+                .where(Notification.related_id == str(token.id))
+                .where(Notification.created_at >= dedupe_cutoff)
+                .limit(1)
+            )
+            if existing.scalar_one_or_none() is not None:
+                continue
+
+            comparison_now = (
+                now
+                if token.expires_at.tzinfo is None
+                else now.replace(tzinfo=token.expires_at.tzinfo)
+            )
+            days_remaining = max(0, (token.expires_at - comparison_now).days)
+            day_label = "day" if days_remaining == 1 else "days"
+            message = (
+                f"Token '{token.name}' expires in {days_remaining} {day_label}. "
+                "Rotate it in Personal Access Tokens."
+            )
+
+            try:
+                await notification_service.create_notification(
+                    self.db,
+                    NotificationCreate(
+                        user_id=username,
+                        type="pat_expiry",
+                        title="Personal access token expiring",
+                        message=message,
+                        related_id=str(token.id),
+                        related_type="pat",
+                        priority="high",
+                        channel="email",
+                    ),
+                )
+                notified += 1
+                logger.info(
+                    "PAT expiry notification sent",
+                    extra={
+                        "token_id": token.id,
+                        "user": username,
+                        "days_remaining": days_remaining,
+                    },
+                )
+            except Exception as e:
+                logger.warning(
+                    "Failed to send PAT expiry notification",
+                    extra={"token_id": token.id, "user": username, "error": str(e)[:200]},
+                )
+
+        return notified
 
     async def cleanup_expired_tokens(self, older_than_days: int = 30) -> int:
         """

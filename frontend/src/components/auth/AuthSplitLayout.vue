@@ -29,6 +29,7 @@
         <ThemeSwitcher />
         <LanguageSwitcher />
       </div>
+      <span class="form-copyright">{{ copyrightNotice() }}</span>
     </main>
 
     <!-- Brand column: the half that tells what the product is -->
@@ -65,6 +66,7 @@ import AuthRaceTrack from '@/components/auth/AuthRaceTrack.vue'
 import ThemeSwitcher from '@/components/common/ThemeSwitcher.vue'
 import LanguageSwitcher from '@/components/common/LanguageSwitcher.vue'
 import BrandLogo from '@/components/common/BrandLogo.vue'
+import { copyrightNotice } from '@/config/versions'
 
 const { t } = useI18n()
 
@@ -411,6 +413,15 @@ const brandPoints = computed(() => [
   -webkit-backdrop-filter: blur(10px);
 }
 
+.form-copyright {
+  position: absolute;
+  bottom: 16px;
+  left: 24px;
+  color: rgba(226, 232, 240, 0.55);
+  font-size: 12px;
+  letter-spacing: 0.01em;
+}
+
 .form-switchers :deep(.el-button) {
   border-color: rgba(148, 197, 233, 0.3);
   background: rgba(255, 255, 255, 0.08);
@@ -490,6 +501,11 @@ const brandPoints = computed(() => [
 
   .form-panel {
     padding: 32px 20px;
+  }
+
+  .form-copyright {
+    bottom: 12px;
+    left: 20px;
   }
 }
 

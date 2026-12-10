@@ -50,6 +50,29 @@ export interface DelegationListQuery {
   include_expired?: boolean
 }
 
+// Admin-managed notification preferences (system-wide)
+export interface NotificationPreferenceType {
+  notification_type: string
+  default_email_enabled: boolean
+}
+
+export interface NotificationPreferenceFlags {
+  email_enabled: boolean
+}
+
+export interface NotificationPreferencesSettings {
+  types: NotificationPreferenceType[]
+  preferences: Record<string, NotificationPreferenceFlags>
+}
+
+export interface EmailDeliverySettings {
+  delivery: Record<string, unknown>
+  default_delivery: Record<string, unknown>
+  placeholders: string[]
+  header_placeholders: string[]
+  is_custom: boolean
+}
+
 // RBAC API
 export const rbacApi = {
   // Get all roles
@@ -137,6 +160,33 @@ export const rbacApi = {
   // Update registration enabled setting
   updateRegistrationEnabled(enabled: boolean): Promise<{ message: string; registration_enabled: boolean }> {
     return request.put('/rbac/settings/registration-enabled', { registration_enabled: enabled })
+  },
+
+  /** Get the system-wide notification preferences (admin only) */
+  getNotificationPreferences(): Promise<NotificationPreferencesSettings> {
+    return request.get('/rbac/settings/notification-preferences')
+  },
+
+  /** Replace the system-wide notification preferences (admin only) */
+  updateNotificationPreferences(
+    preferences: Record<string, NotificationPreferenceFlags>
+  ): Promise<NotificationPreferencesSettings & { message: string }> {
+    return request.put('/rbac/settings/notification-preferences', { preferences })
+  },
+
+  /** Get the HTTP email gateway configuration (admin only) */
+  getEmailDelivery(): Promise<EmailDeliverySettings> {
+    return request.get('/rbac/settings/email-delivery')
+  },
+
+  /** Replace the HTTP email gateway configuration (admin only) */
+  updateEmailDelivery(delivery: Record<string, unknown>): Promise<EmailDeliverySettings> {
+    return request.put('/rbac/settings/email-delivery', { delivery })
+  },
+
+  /** Drop the saved configuration so the environment supplies the call again */
+  resetEmailDelivery(): Promise<EmailDeliverySettings> {
+    return request.delete('/rbac/settings/email-delivery')
   },
 
   // ===== LLM Settings APIs =====

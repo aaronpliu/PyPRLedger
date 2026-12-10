@@ -7,6 +7,7 @@ directly, one hostile string included.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -21,7 +22,11 @@ from src.main import app
 from src.models.auth_user import AuthUser
 from src.schemas.app_version_diff import AppVersionDiffResponse
 from src.schemas.release_diff import ReleaseCompareRequest, ReleaseCompareResponse
-from src.services.app_diff_report import render_app_diff_report
+from src.services.app_diff_report import (
+    render_app_diff_report,
+    report_timestamp,
+    resolve_report_timezone,
+)
 from src.services.app_version_diff_service import AppVersionDiffService
 from src.services.dependency_graph_service import DependencyGraphService
 from src.services.dependency_mock_data import MOCK_APP_NAME, MOCK_BRANCH, MOCK_TAG
@@ -229,3 +234,128 @@ def test_renderer_highlights_missing_commits() -> None:
     assert "commit-tr missing" in html
     assert "Not contained (1)" in html
     assert "Fix the parser" in html
+
+
+def test_report_timestamp_uses_the_displayed_timezone() -> None:
+    utc = datetime(2026, 9, 29, 12, 0, tzinfo=UTC)
+
+    assert resolve_report_timezone("Asia/Shanghai") == "Asia/Shanghai"
+    assert report_timestamp(utc, tz_name="Asia/Shanghai") == "2026-09-29 20:00:00"
+    assert report_timestamp(utc, fmt="%Y%m%d-%H%M%S", tz_name="Asia/Shanghai") == (
+        "20260929-200000"
+    )
+
+
+def test_renderer_prints_generated_time_in_the_requested_timezone() -> None:
+    result = AppVersionDiffResponse(
+        project_key="CORE",
+        repository_slug="app",
+        app_name="App",
+        git_provider="bitbucket_server",
+        verdict="changed",
+        summary={},
+        releases=[{"ref": "v1.0.0", "released_at": None, "has_record": True}],
+        rows=[],
+        intervals=[],
+        package_comparisons={"per_pair": 0, "page_total": 0, "batch": 0, "remaining": 0},
+    )
+
+    html = render_app_diff_report(
+        result,
+        generated_at=datetime(2026, 9, 29, 12, 0, tzinfo=UTC),
+        tz_name="Asia/Shanghai",
+    )
+
+    assert "2026-09-29 20:00:00" in html
+
+
+def test_renderer_prints_commit_dates_in_the_requested_timezone() -> None:
+    moment = datetime(2026, 9, 29, 16, 0, tzinfo=UTC)
+    result = AppVersionDiffResponse(
+        project_key="CORE",
+        repository_slug="app",
+        app_name="App",
+        git_provider="bitbucket_server",
+        verdict="changed",
+        summary={},
+        releases=[{"ref": "v1.0.0", "released_at": None, "has_record": True}],
+        rows=[],
+        intervals=[
+            {
+                "source_ref": "v1.0.0",
+                "target_ref": "v1.1.0",
+                "complete": True,
+                "summary": {},
+                "dependencies_moved": True,
+                "changes": [],
+                "packages": [],
+                "code": {
+                    "verdict": "contained",
+                    "scan_complete": True,
+                    "added_count": 1,
+                    "missing_count": 0,
+                    "added_commits": [
+                        {
+                            "id": "abc123",
+                            "display_id": "abc123",
+                            "author_name": "Bob",
+                            "author_username": None,
+                            "author_email": None,
+                            "author_timestamp": int(moment.timestamp() * 1000),
+                            "message": "Fix the parser",
+                            "url": None,
+                        }
+                    ],
+                    "missing_commits": [],
+                    "truncated": False,
+                    "unavailable": None,
+                    "deferred": False,
+                },
+            }
+        ],
+        package_comparisons={"per_pair": 1, "page_total": 1, "batch": 1, "remaining": 0},
+    )
+
+    html = render_app_diff_report(result, tz_name="Asia/Shanghai")
+
+    # 16:00 UTC is already the next day in Shanghai, as it is in the UI.
+    assert "2026-09-30" in html
+
+
+async def test_report_endpoint_passes_timezone_to_renderer_and_filename(
+    async_client, authenticated_client, monkeypatch
+) -> None:
+    seen: dict[str, str | None] = {}
+
+    def _render(result, generated_at=None, tz_name=None) -> str:
+        seen["tz"] = tz_name
+        return "<html></html>"
+
+    monkeypatch.setattr(
+        "src.api.v1.endpoints.app_version_diff.render_app_diff_report", _render
+    )
+    monkeypatch.setattr(
+        "src.api.v1.endpoints.app_version_diff.report_timestamp",
+        lambda **kwargs: "20260929-200000",
+    )
+
+    response = await async_client.post(
+        "/api/v1/release/apps/diff/report",
+        params={"timezone": "Asia/Shanghai", "download": "true"},
+        json=payload(MOCK_TAG, MOCK_BRANCH),
+    )
+
+    assert response.status_code == 200
+    assert seen["tz"] == "Asia/Shanghai"
+    assert "20260929-200000" in response.headers["content-disposition"]
+
+
+async def test_report_endpoint_rejects_unknown_timezone(async_client, authenticated_client) -> None:
+    response = await async_client.post(
+        "/api/v1/release/apps/diff/report",
+        params={"timezone": "Not/AZone"},
+        json=payload(MOCK_TAG, MOCK_BRANCH),
+    )
+
+    assert response.status_code == 400
+    assert "Not/AZone" in response.json()["detail"]

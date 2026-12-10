@@ -1,8 +1,64 @@
 """Pydantic schemas for notification system"""
 
+import json
 from datetime import datetime
 
 from pydantic import BaseModel, Field
+
+
+NOTIFICATION_PREFERENCE_SETTING_KEY = "notification_preferences"
+
+NOTIFICATION_PREFERENCE_TYPES: tuple[str, ...] = (
+    "review_assigned",
+    "review_completed",
+    "delegation_expiry",
+    "pat_expiry",
+    "system_alert",
+)
+
+NOTIFICATION_PREFERENCE_DEFAULTS: dict[str, dict[str, bool]] = {
+    "review_assigned": {
+        "email_enabled": True,
+    },
+    "review_completed": {
+        "email_enabled": True,
+    },
+    "delegation_expiry": {
+        "email_enabled": True,
+    },
+    "pat_expiry": {
+        "email_enabled": True,
+    },
+    "system_alert": {
+        "email_enabled": True,
+    },
+}
+
+
+def default_notification_preferences() -> dict[str, dict[str, bool]]:
+    """A fresh copy of the admin-managed defaults for every supported type."""
+    return {key: dict(value) for key, value in NOTIFICATION_PREFERENCE_DEFAULTS.items()}
+
+
+def parse_notification_preferences(raw: str) -> dict[str, dict[str, bool]]:
+    """Read the stored JSON, keeping only known types and boolean flags."""
+    result = default_notification_preferences()
+    try:
+        stored = json.loads(raw)
+    except (TypeError, ValueError):
+        return result
+    if not isinstance(stored, dict):
+        return result
+
+    for notification_type, flags in stored.items():
+        target = result.get(notification_type)
+        if target is None or not isinstance(flags, dict):
+            continue
+        for field in target:
+            value = flags.get(field)
+            if isinstance(value, bool):
+                target[field] = value
+    return result
 
 
 class NotificationBase(BaseModel):
@@ -68,33 +124,16 @@ class NotificationStats(BaseModel):
     )
 
 
-class NotificationPreferenceBase(BaseModel):
-    """Base schema for notification preferences"""
+class AdminNotificationPreference(BaseModel):
+    """Admin-managed channel switches for one notification type"""
 
-    notification_type: str = Field(..., description="Notification type")
-    channel_enabled: bool = Field(default=True, description="Overall channel enabled")
-    email_enabled: bool = Field(default=True, description="Email notifications enabled")
-    in_app_enabled: bool = Field(default=True, description="In-app notifications enabled")
-    slack_enabled: bool = Field(default=False, description="Slack notifications enabled")
+    email_enabled: bool = True
 
 
-class NotificationPreferenceUpdate(BaseModel):
-    """Schema for updating notification preferences"""
+class AdminNotificationPreferencesUpdate(BaseModel):
+    """Replace the system-wide notification preferences"""
 
-    channel_enabled: bool | None = Field(None, description="Overall channel enabled")
-    email_enabled: bool | None = Field(None, description="Email notifications enabled")
-    in_app_enabled: bool | None = Field(None, description="In-app notifications enabled")
-    slack_enabled: bool | None = Field(None, description="Slack notifications enabled")
-
-
-class NotificationPreferenceResponse(NotificationPreferenceBase):
-    """Schema for notification preference response"""
-
-    id: int = Field(..., description="Preference ID")
-    user_id: str = Field(..., description="User username")
-    updated_at: datetime = Field(..., description="Last update timestamp")
-
-    model_config = {"from_attributes": True}
+    preferences: dict[str, AdminNotificationPreference]
 
 
 class MarkAsReadRequest(BaseModel):
@@ -110,3 +149,8 @@ class TestNotificationRequest(BaseModel):
     title: str = Field(default="Test Notification", description="Test notification title")
     message: str = Field(default="This is a test notification", description="Test message")
     priority: str = Field(default="normal", description="Test notification priority")
+    channel: str = Field(
+        default="in_app",
+        pattern="^(in_app|email|slack)$",
+        description="Test notification delivery channel",
+    )

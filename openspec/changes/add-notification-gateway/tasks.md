@@ -1,5 +1,13 @@
 # Notification gateway — task plan
 
+> Status note (2026-12-08): notification preferences moved to admin-managed
+> `system_settings` (key `notification_preferences`) via
+> `/rbac/settings/notification-preferences`. The user-level `NotificationPreference`
+> model/table and `NotificationPreferenceView.vue` were removed. Tasks 3.6, 9.3,
+> 9.10 and 9.12 below still describe the retired design and must be rewritten
+> before this change is applied.
+
+
 > Status: 2026-11-08 — three decisions settled: 1.5 (keep the polling bell menu, no SSE publish), 5.5 (seed templates for the two live event types only), 9.8 (extract `NotificationSettingsCard.vue`). `proposal.md` / `design.md` were corrected accordingly (10.7). No `DECISION` items remain; all other tasks are unchecked and no implementation code has started.
 > Scope of this revision: the task list plus proposal/design wording fixes. Items marked `TREE`
 > record a fact verified against the current codebase that changes the task.
