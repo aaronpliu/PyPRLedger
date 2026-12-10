@@ -69,5 +69,6 @@ async def read_dependency_graph(
         repository_slug=payload.repository_slug,
         ref=payload.ref,
         git_provider=payload.git_provider,
+        refresh=payload.refresh,
     )
     return DependencyGraphResponse(**graph)

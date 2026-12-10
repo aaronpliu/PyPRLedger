@@ -472,6 +472,9 @@ class AppVersionDiffService:
                     repository_slug=request.repository_slug,
                     ref=ref,
                     git_provider=provider_name,
+                    # a refresh asks the database again, not just this cache: a tag
+                    # rebuilt after a move holds a newer record under the same name
+                    refresh=request.refresh,
                 )
             except DependencyGraphNotFoundException:
                 logger.info(

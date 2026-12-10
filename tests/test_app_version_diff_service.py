@@ -689,6 +689,37 @@ async def test_refresh_reads_the_source_again():
     assert cache.writes == 2
 
 
+async def test_refresh_rereads_a_release_rebuilt_under_the_same_tag():
+    """A tag moved to a later commit is built again, and its record changes with it.
+
+    Both caches stand between the reader and that new record: this comparison's
+    own, and the dependency graph of each release. A refresh has to reach both, or
+    the page keeps reporting the previous build.
+    """
+
+    client = FakeClient(
+        {
+            (APP, "1.0.0"): record("1.0.0", "2026-09-01", {"packageA": "1.0.0"}),
+            (APP, "1.1.0"): record("1.1.0", "2026-10-01", {"packageA": "1.0.0"}),
+        }
+    )
+    service, _, _ = build_service({}, client=client)
+
+    first = await service.compare(request("1.0.0", "1.1.0"), app_name=APP)
+    assert first.rows[1].versions == ["1.0.0", "1.0.0"]
+    assert first.rows[1].moves[0].state == "unchanged"
+
+    # the tag is moved onto a new commit and built again: packageA moved with it
+    client.records[(APP, "1.1.0")] = record("1.1.0", "2026-10-05", {"packageA": "1.0.1"})
+
+    stale = await service.compare(request("1.0.0", "1.1.0"), app_name=APP)
+    refreshed = await service.compare(request("1.0.0", "1.1.0", refresh=True), app_name=APP)
+
+    assert stale.rows[1].versions == ["1.0.0", "1.0.0"]
+    assert refreshed.rows[1].versions == ["1.0.0", "1.0.1"]
+    assert refreshed.rows[1].moves[0].state == "changed"
+
+
 # ---------------------------------------------------------------------- #
 # The code axis
 # ---------------------------------------------------------------------- #

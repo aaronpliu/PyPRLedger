@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- App Diff and the dependency graph: Refresh now asks the dependency database again instead of answering from the cached graph. A tag can be moved to a later commit and built again, which changes the record held under that same ref - until now the cached graph (an hour by default) kept the previous build, so the page reported dependency versions that were no longer at that tag, and App Diff's own Refresh never reached that cache at all. `/release/dependency-graph/read` takes the same `refresh` flag. A rebuild can only appear once the database answers with the newest build for the ref; the contract now states that requirement explicitly
 - App Diff compares the releases in the order they were picked, not in the order their dates put them. One version is often built several times (`3.14.0-Build23021`, `3.14.0-Build23022`) and a later build can carry the earlier date, so the date decided the direction: the pair was read the wrong way round and the commits between the two builds went missing. Each pair now runs from the release picked first to the one picked next, and the dates ride along for display only. The cached answer is keyed by that order as well, so the same two refs the other way round is a new comparison rather than a hit on the reverse one
 
 ## [1.46.0] - 2026-12-09

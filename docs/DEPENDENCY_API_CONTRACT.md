@@ -227,6 +227,26 @@ has nothing recorded"* and *"the database is broken"*.
 
 ---
 
+## A ref that is built more than once
+
+**One tag can be built several times.** The usual sequence: the tag is built with
+its dependency versions, then it is moved to a later commit because one of those
+versions changed, and built again. The database keeps a record per build, so
+`(app_name, tagOrBranch)` stops naming one record and starts naming a series.
+
+The consequence is easy to get wrong on either side:
+
+| Side | The rule |
+|---|---|
+| **The database** | **Answer with the newest build of that ref.** A lookup that returns the first record for the ref answers a build that no longer exists at that tag: its `dependencies` are the versions from before the move, and the pages then compare releases against a build nobody is running. If the newest build cannot be selected by default, add a way to select it - a `created_after` parameter, a build id, or an ordered list of builds - and say which one the default is. |
+| **This application** | Cache the answer, but let the reader discard it: `refresh` on App Diff and on `/release/dependency-graph/read` reads the database again and replaces the cached graph (see below). Nothing here can see a rebuild the database does not return, so this only helps when the database answers with the newest record. |
+
+`created_at` carries the same weight: it is the date shown next to the release and
+the one a reader uses to tell "this is the build I expected" from "this is the
+build from before the move".
+
+---
+
 ## Configuration
 
 ```bash
@@ -239,7 +259,16 @@ DEPENDENCY_API_RELEASE_PATH=/api/v1/appReleaseInfo
 The answer is cached in Redis for `CACHE_TTL_DEPENDENCY_GRAPH` (one hour by
 default), keyed by `(project_key, repository_slug, app_name, ref)`. While
 verifying a new endpoint, expect up to that long before a changed record is read
-again — flush the key or lower the TTL.
+again — flush the key, lower the TTL, or send `refresh: true`:
+
+```json
+POST /api/v1/release/dependency-graph/read
+{ "project_key": "CORE", "repository_slug": "app", "ref": "3.14.0-Build23021", "refresh": true }
+```
+
+App Diff passes the same flag down to every release it reads, so its own Refresh
+button re-reads the records as well as the comparison. It still cannot show a
+rebuild the database does not return: see *A ref that is built more than once*.
 
 ---
 
