@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.database import get_db_session
 from src.core.permissions import CurrentRepositoryAccess, get_current_user_with_token
+from src.core.repository_access import ensure_pair_granted
 from src.models.auth_user import AuthUser
 from src.schemas.aggregate_release_note import (
     AggregateNotePlanResponse,
@@ -74,6 +75,7 @@ async def build_aggregate_note(
     service: Annotated[AggregateReleaseNoteService, Depends(get_aggregate_release_note_service)],
 ) -> AggregateReleaseNoteResponse:
     payload = await with_repository_provider(payload, db)
+    ensure_pair_granted(access, payload.project_key, payload.repository_slug)
     logger.info(
         "Building aggregate release note",
         extra={
@@ -115,6 +117,7 @@ async def plan_aggregate_note(
     service: Annotated[AggregateReleaseNoteService, Depends(get_aggregate_release_note_service)],
 ) -> AggregateNotePlanResponse:
     payload = await with_repository_provider(payload, db)
+    ensure_pair_granted(access, payload.project_key, payload.repository_slug)
     try:
         return await service.plan(payload, db)
     except ValueError as e:
