@@ -970,6 +970,11 @@ class RBACService:
                             f"has expired. Your delegated access is no longer active."
                         )
                     ),
+                    {
+                        "Role": role_name,
+                        "Delegated by": delegator,
+                        "Expires at": expires,
+                    },
                 ),
                 (
                     usernames.get(assignment.delegator_id) if assignment.delegator_id else None,
@@ -985,12 +990,17 @@ class RBACService:
                             f"has expired and is no longer active."
                         )
                     ),
+                    {
+                        "Role": role_name,
+                        "Delegatee": delegatee,
+                        "Expires at": expires,
+                    },
                 ),
             ]
 
             # Notification.user_id is a username (FK to user.username), so an
             # unknown/missing username simply means there is nobody to tell
-            for username, title, message in recipients:
+            for username, title, message, details in recipients:
                 if not username:
                     continue
                 try:
@@ -1005,6 +1015,7 @@ class RBACService:
                             related_type="delegation",
                             priority=priority,
                             channel="email",
+                            email_details=details,
                         ),
                     )
                     created += 1

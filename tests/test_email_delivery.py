@@ -23,7 +23,7 @@ from src.schemas.notification import (
 from src.services.email.api_provider import HttpEmailApiProvider
 from src.services.email.base import EmailDeliveryError
 from src.services.email.factory import get_email_provider
-from src.services.email.models import EmailAttachment, EmailMessage
+from src.services.email.models import EmailAttachment, EmailMessage, EmailSendResult
 from src.services.email.service import EmailService
 from src.services.email.smtp_provider import SmtpEmailProvider
 from src.services.notification_service import NotificationService
@@ -475,3 +475,137 @@ async def test_each_scenario_emails_its_own_subject_and_body(
     assert sent.subject == title
     assert sent.text_body == message
     assert sent.requested_by == notification_type
+
+
+def test_the_email_body_lists_the_scenario_facts() -> None:
+    from src.services.notification_service import _render_email_body
+
+    html_body, text_body = _render_email_body(
+        NotificationCreate(
+            user_id="someone",
+            type="review_assigned",
+            title="New Review Assigned: PR #42",
+            message="You have been assigned to review PR #42 in PROJ/repo",
+            channel="email",
+            email_details={"Pull request": "#42", "Repository": "repo"},
+        )
+    )
+
+    assert "Pull request: #42" in text_body
+    assert "Repository: repo" in text_body
+    assert '<th align="left">Pull request</th><td>#42</td>' in html_body
+
+
+def test_the_email_body_escapes_the_facts_it_is_given() -> None:
+    from src.services.notification_service import _render_email_body
+
+    html_body, _ = _render_email_body(
+        NotificationCreate(
+            user_id="someone",
+            type="system_alert",
+            title="AI review failed",
+            message="see the record",
+            channel="email",
+            email_details={"Repository": "<script>alert(1)</script>"},
+        )
+    )
+
+    assert "<script>" not in html_body
+    assert "&lt;script&gt;" in html_body
+
+
+@pytest.mark.asyncio
+async def test_test_notification_reports_the_provider_answer(
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db_session.add(
+        User(user_id=3, username="test_mailer", display_name="Test", email_address="t@x.com")
+    )
+    await db_session.flush()
+
+    service = NotificationService(metrics=MetricsCollector(registry=CollectorRegistry()))
+    monkeypatch.setattr(
+        service.email_service,
+        "send",
+        AsyncMock(
+            return_value=EmailSendResult(provider="http_api", status="sent", detail="status=200")
+        ),
+    )
+
+    result = await service.create_test_notification(
+        db_session,
+        NotificationCreate(
+            user_id="test_mailer",
+            type="test_email",
+            title="Test Email",
+            message="hello",
+            channel="email",
+        ),
+    )
+
+    assert result.email_status == "sent"
+    assert result.email_detail == "status=200"
+
+
+@pytest.mark.asyncio
+async def test_test_notification_reports_a_failed_delivery(
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db_session.add(
+        User(user_id=4, username="test_fail", display_name="Test", email_address="f@x.com")
+    )
+    await db_session.flush()
+
+    service = NotificationService(metrics=MetricsCollector(registry=CollectorRegistry()))
+    monkeypatch.setattr(
+        service.email_service,
+        "send",
+        AsyncMock(side_effect=EmailDeliveryError("email API returned status 400")),
+    )
+
+    result = await service.create_test_notification(
+        db_session,
+        NotificationCreate(
+            user_id="test_fail",
+            type="test_email",
+            title="Test Email",
+            message="hello",
+            channel="email",
+        ),
+    )
+
+    assert result.email_status == "failed"
+    assert "400" in (result.email_detail or "")
+
+
+@pytest.mark.asyncio
+async def test_test_notification_says_why_no_email_went_out(
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db_session.add(
+        User(user_id=5, username="test_skip", display_name="Test", email_address="s@x.com")
+    )
+    await db_session.flush()
+
+    monkeypatch.setattr("src.services.notification_service.smtp_configured", lambda: False)
+    monkeypatch.setattr(settings, "EMAIL_API_URL", None)
+
+    service = NotificationService(metrics=MetricsCollector(registry=CollectorRegistry()))
+
+    result = await service.create_test_notification(
+        db_session,
+        NotificationCreate(
+            user_id="test_skip",
+            type="test_email",
+            title="Test Email",
+            message="hello",
+            channel="email",
+        ),
+    )
+
+    assert result.email_status == "skipped"
+    assert result.email_detail == "no email provider is configured"
+    assert result.channel == "in_app"

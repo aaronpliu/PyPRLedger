@@ -987,6 +987,14 @@ class ReviewService:
                         related_type="pull_request",
                         priority="high",
                         channel="email",
+                        email_details={
+                            "Pull request": (
+                                f"#{pull_request_id}" if pull_request_id else "unknown"
+                            ),
+                            "Project": project_key,
+                            "Repository": repository_slug,
+                            "Failed record": related_id or "unknown",
+                        },
                     ),
                 )
             logger.info(

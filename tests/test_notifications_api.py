@@ -32,6 +32,7 @@ from src.schemas.notification import (
     NotificationCreate,
     NotificationListResponse,
     NotificationResponse,
+    TestNotificationResponse,
 )
 from src.services.rbac_service import RBACService
 
@@ -61,6 +62,14 @@ class _RecordingService:
             created_at=datetime.now(),
             expires_at=None,
             read_at=None,
+        )
+
+    async def create_test_notification(self, db, notification_data: NotificationCreate):
+        created = await self.create_notification(db, notification_data)
+        return TestNotificationResponse(
+            **created.model_dump(),
+            email_status="sent",
+            email_detail="status=200",
         )
 
     async def get_notification_by_id(self, db, notification_id: int, user_id: str):
@@ -161,6 +170,7 @@ async def test_test_notification_honors_requested_channel(notifications_client):
     assert response.status_code == 200, response.text
     assert service.created_notifications[0].channel == "email"
     assert permissions == [("manage", "settings")]
+    assert response.json()["email_status"] == "sent"
 
 
 def test_no_user_preference_endpoints_remain():

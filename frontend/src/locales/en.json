@@ -1378,6 +1378,7 @@
     "test_email_message": "This is a test email. If you received it, email notifications are configured correctly.",
     "test_email_sent": "Test email sent",
     "test_email_error": "Failed to send test email",
+    "test_email_not_sent": "Notification created, but no email was sent: {reason}",
     "desc_review_assigned": "Notify when you are assigned to review a pull request",
     "desc_review_completed": "Notify when a pull request you reviewed is completed",
     "desc_delegation_expiry": "Notify when a role delegation is about to expire",

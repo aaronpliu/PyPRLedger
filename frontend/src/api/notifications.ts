@@ -16,6 +16,11 @@ export interface Notification {
   expires_at?: string
 }
 
+export interface TestNotification extends Notification {
+  email_status: 'sent' | 'skipped' | 'failed'
+  email_detail?: string
+}
+
 export interface NotificationListResponse {
   items: Notification[]
   total: number
@@ -98,7 +103,7 @@ export const notificationsApi = {
     message?: string
     priority?: string
     channel?: 'in_app' | 'email' | 'slack'
-  }): Promise<Notification> {
+  }): Promise<TestNotification> {
     return request.post('/notifications/test', data)
   },
 }

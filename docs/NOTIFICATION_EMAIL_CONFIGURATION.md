@@ -330,18 +330,52 @@ channel that actually reached the user, never a delivery that was refused.
 
 All five notification types request email, each with its own subject and body:
 
-| Type | Subject | Emailed |
+| Type | Subject | Facts listed in the body |
 |---|---|---|
-| `review_assigned` | `New Review Assigned: PR #<id>` | Yes |
-| `review_completed` | `Review Completed: PR #<id>` | Yes |
-| `delegation_expiry` | `Delegation expiring/expired: <role>` | Yes |
-| `pat_expiry` | `Personal access token expiring` | Yes |
-| `system_alert` | `AI review failed: PR #<id>` | Yes |
+| `review_assigned` | `New Review Assigned: PR #<id>` | Pull request, project, repository, reviewer, assigned by |
+| `review_completed` | `Review Completed: PR #<id>` | Pull request, project, repository, completed by |
+| `delegation_expiry` | `Delegation expiring/expired: <role>` | Role, delegatee or delegator, expiry time |
+| `pat_expiry` | `Personal access token expiring` | Token name, expiry time, days remaining |
+| `system_alert` | `AI review failed: PR #<id>` | Pull request, project, repository, failed record |
+
+The body is the notification's message followed by those facts as a list, in
+both the HTML and the plain-text part. A caller passes them as
+`email_details` on `NotificationCreate`; a type that omits them still sends its
+subject and message.
 
 Turning off a type's email switch does not remove the in-app record; it only
 stops the mail.
 
 Email delivery runs in a background task, so a slow or unreachable provider never blocks the request that created the notification. The in-app notification is still written first.
+
+### "Send Test Email" said it worked, but no mail arrived
+
+The admin test action waits for the answer instead of scheduling it, and the
+response says what happened:
+
+```json
+{ "id": 123, "channel": "email", "email_status": "failed",
+  "email_detail": "email API returned status 400" }
+```
+
+- `sent` - the provider accepted the message; `email_detail` carries its status.
+- `skipped` - nothing was attempted: `the email switch for this type is off`,
+  `the recipient has no email address`, or `no email provider is configured`.
+  The notification row is stored as `channel="in_app"`.
+- `failed` - the provider refused or was unreachable; `email_detail` is its
+  answer. The row still says `email` because delivery was attempted.
+
+The same three skip reasons and every delivery failure are logged by
+`src.services.notification_service` and `src.services.email.service`:
+
+```bash
+grep -E "Email notification skipped|Email delivery (failed|completed)" logs/app.log
+```
+
+A 4xx from the gateway is not retried and is not visible in the UI of a normal
+notification - only the test action reports it - so check that the saved call
+document matches the gateway: a SendGrid URL with the built-in
+`recipientList`/`mailFrom` body is rejected, and the reverse is equally true.
 
 **Note**: Failed SMTP delivery does not automatically retry through the HTTP API. Configure only the intended production path, or both with the understanding that SMTP has priority.
 

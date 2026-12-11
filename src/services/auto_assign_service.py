@@ -330,6 +330,12 @@ class AutoTaskAssignmentService:
                 related_type="pull_request",
                 priority="high",
                 channel="email",
+                email_details={
+                    "Pull request": f"#{review_base.pull_request_id}",
+                    "Project": review_base.project_key,
+                    "Repository": review_base.repository_slug,
+                    "Reviewer": reviewer_username,
+                },
             )
             await self.notification_service.create_notification(
                 db=db, notification_data=notification_data

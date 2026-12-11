@@ -156,3 +156,26 @@ When a notification requests email, the system MUST store it with `channel="emai
 - **WHEN** the switch is enabled, the recipient has an address, and a provider is configured
 - **THEN** the notification SHALL be stored with `channel="email"`
 - **AND** delivery SHALL remain asynchronous and SHALL NOT block the caller
+
+### Requirement: Each scenario's email carries that scenario's facts
+
+Every notification type MUST send a subject and message of its own, and MUST list the facts a reader acts on under the message, in both the HTML and the plain-text part. The admin test action MUST wait for the delivery attempt and report its outcome, because a background task that fails would otherwise leave the action claiming a delivery that never happened.
+
+#### Scenario: Review assignment
+- **WHEN** a reviewer is assigned to a pull request
+- **THEN** the email SHALL name the pull request, project, repository and reviewer
+- **AND** the same facts SHALL appear in the plain-text part
+
+#### Scenario: Delegation expiry
+- **WHEN** a delegation nears or passes its expiry
+- **THEN** the email SHALL name the role, the counterparty and the expiry time
+
+#### Scenario: The admin test action fails to deliver
+- **WHEN** the provider rejects the message
+- **THEN** the response SHALL report `email_status="failed"` with the provider's answer
+- **AND** the notification SHALL still be created
+
+#### Scenario: The admin test action cannot attempt delivery
+- **WHEN** no provider is configured, the address is missing, or the type's switch is off
+- **THEN** the response SHALL report `email_status="skipped"` with the reason
+- **AND** the notification SHALL be stored with `channel="in_app"`

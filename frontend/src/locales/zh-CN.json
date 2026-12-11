@@ -1378,6 +1378,7 @@
     "test_email_message": "这是一封测试邮件。如果您收到它，说明邮件通知配置正确。",
     "test_email_sent": "测试邮件已发送",
     "test_email_error": "发送测试邮件失败",
+    "test_email_not_sent": "通知已创建，但邮件未发送：{reason}",
     "desc_review_assigned": "当您被分配审查拉取请求时通知",
     "desc_review_completed": "当您审查的拉取请求完成时通知",
     "desc_delegation_expiry": "当角色委托即将到期时通知",

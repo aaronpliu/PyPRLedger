@@ -1932,14 +1932,20 @@ const resetEmailDelivery = async () => {
 const sendTestEmail = async () => {
   testEmailSending.value = true
   try {
-    await notificationsApi.sendTestNotification({
+    const result = await notificationsApi.sendTestNotification({
       type: 'test_email',
       title: t('notifications.test_email_title'),
       message: t('notifications.test_email_message'),
       priority: 'normal',
       channel: 'email',
     })
-    ElMessage.success(t('notifications.test_email_sent'))
+    if (result.email_status === 'sent') {
+      ElMessage.success(t('notifications.test_email_sent'))
+    } else {
+      ElMessage.warning(
+        t('notifications.test_email_not_sent', { reason: result.email_detail || result.email_status }),
+      )
+    }
   } catch (error: any) {
     console.error('Failed to send test email:', error)
     ElMessage.error(error.response?.data?.detail || t('notifications.test_email_error'))
