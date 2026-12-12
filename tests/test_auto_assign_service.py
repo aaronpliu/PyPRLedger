@@ -687,3 +687,9 @@ class TestAssignmentNotification:
         sent = notification_service.create_notification.await_args.kwargs["notification_data"]
         assert sent.type == "review_assigned"
         assert sent.channel == "email"
+        assert sent.email_details == {
+            "Pull request": "#42",
+            "Project": "PROJ-A",
+            "Repository": "frontend-store",
+            "Reviewer": "alice",
+        }

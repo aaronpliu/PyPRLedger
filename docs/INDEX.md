@@ -12,6 +12,7 @@ This directory contains all PRLedger documentation except for the main README an
 ### Technical Documentation
 - **FastAPI_code_review_system_design.md** - System architecture and design decisions
 - **DEPENDENCY_API_CONTRACT.md** - Interface the third-party dependency database must satisfy (Release Dependency Graph / App Diff)
+- **RELEASE_NOTE_API.md** - Generating a release note from CI: the aggregate endpoint, authentication, the AI summary flag, the packages it includes, and how to assemble one markdown document
 - **CONFLUENCE_RELEASE_SYNC.md** - Publishing release notes to Confluence: credentials, the repository → project → instance target fallback, and troubleshooting
 
 ### Version Management

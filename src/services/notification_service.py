@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from html import escape
 from typing import Any
@@ -22,12 +23,13 @@ from src.schemas.notification import (
     NotificationListResponse,
     NotificationResponse,
     NotificationStats,
+    TestNotificationResponse,
     default_notification_preferences,
     parse_notification_preferences,
 )
 from src.services.email.delivery import load_delivery_config
 from src.services.email.factory import api_configured, smtp_configured
-from src.services.email.models import EmailMessage
+from src.services.email.models import EmailMessage, EmailSendResult
 from src.services.email.service import EmailService
 from src.services.sse_broker import NOTIFICATION_CHANNEL
 from src.utils import metrics as metrics_module
@@ -36,6 +38,48 @@ from src.utils.redis import get_redis_client
 
 
 logger = logging.getLogger(__name__)
+
+SKIP_PREFERENCE = "preference"
+SKIP_NO_ADDRESS = "no_address"
+SKIP_NO_PROVIDER = "no_provider"
+
+
+@dataclass(frozen=True)
+class _EmailPlan:
+    """What the notification asked for, and what the deployment can deliver."""
+
+    requested: bool
+    channel: str
+    recipient: str | None = None
+    delivery: dict[str, Any] = field(default_factory=dict)
+    skip_reason: str | None = None
+
+
+def _render_email_body(notification_data: NotificationCreate) -> tuple[str, str]:
+    """The message with the scenario's own facts listed under it.
+
+    Every notification type carries different facts - a pull request and the
+    repository it lives in, a role and when it expires - and those are what the
+    reader acts on, so they are laid out under the sentence rather than left
+    inside it. Both bodies carry them: a client that shows plain text is told
+    the same thing as one that renders HTML.
+    """
+    details = notification_data.email_details or {}
+    html_parts = [
+        f"<p>{escape(notification_data.title)}</p>",
+        f"<p>{escape(notification_data.message)}</p>",
+    ]
+    text_parts = [notification_data.message]
+
+    if details:
+        rows = "".join(
+            f'<tr><th align="left">{escape(name)}</th><td>{escape(value)}</td></tr>'
+            for name, value in details.items()
+        )
+        html_parts.append(f"<table>{rows}</table>")
+        text_parts.append("\n".join(f"{name}: {value}" for name, value in details.items()))
+
+    return "".join(html_parts), "\n\n".join(text_parts)
 
 
 class NotificationService:
@@ -53,56 +97,147 @@ class NotificationService:
         notification_data: NotificationCreate,
     ) -> NotificationResponse:
         """Create a new notification for a user"""
-        # Check rate limit
         await self._check_rate_limit(notification_data.user_id)
 
-        email_requested = notification_data.channel == "email"
-        email_recipient: str | None = None
-        email_allowed = True
-        email_deliverable = True
-        delivery: dict[str, Any] = {}
-        if email_requested:
-            try:
-                # Local import keeps the notification module independent of the
-                # RBAC module's import graph at load time.
-                from src.services.rbac_service import RBACService
+        plan = await self._plan_email(db, notification_data)
+        notification = await self._persist_notification(db, notification_data, plan.channel)
 
-                rbac_service = RBACService(db)
-                stored = await rbac_service.get_setting(
-                    NOTIFICATION_PREFERENCE_SETTING_KEY,
-                    default_value=json.dumps(default_notification_preferences()),
+        if plan.requested:
+            if plan.skip_reason == SKIP_PREFERENCE:
+                self.metrics.increment_email_skipped()
+                logger.info(
+                    "Email notification skipped by preference",
+                    extra={"user": notification_data.user_id, "type": notification_data.type},
                 )
-                preferences = parse_notification_preferences(stored)
-                flags = preferences.get(notification_data.type)
-                if flags and not flags["email_enabled"]:
-                    email_allowed = False
-            except Exception as e:
+            elif plan.skip_reason == SKIP_NO_ADDRESS:
+                self.metrics.increment_email_skipped()
                 logger.warning(
-                    "Admin email preference lookup failed; allowing delivery",
-                    extra={
-                        "user": notification_data.user_id,
-                        "type": notification_data.type,
-                        "error": str(e)[:200],
-                    },
+                    "Email notification skipped: user has no email address",
+                    extra={"user": notification_data.user_id, "type": notification_data.type},
                 )
-            if email_allowed:
-                email_recipient = await self._resolve_recipient_email(db, notification_data.user_id)
-            if email_recipient:
-                delivery = await self._load_email_delivery(db)
-                if not (smtp_configured() or api_configured(delivery)):
-                    email_deliverable = False
+            elif plan.skip_reason == SKIP_NO_PROVIDER:
+                self.metrics.increment_email_skipped()
+                logger.warning(
+                    "Email notification skipped: no provider configured",
+                    extra={"user": notification_data.user_id, "type": notification_data.type},
+                )
+            else:
+                self._schedule_email(
+                    notification_data.model_copy(deep=True),
+                    plan.recipient,
+                    plan.delivery,
+                )
 
-        # An email a preference refused, one with no address to go to, or one
-        # this deployment has no provider for is still an in-app notification;
-        # the stored channel must not claim a delivery that never happened.
-        channel = notification_data.channel
-        if email_requested and (not email_allowed or not email_recipient or not email_deliverable):
-            channel = "in_app"
+        return NotificationResponse.model_validate(notification)
 
-        # Calculate expiration date
+    async def create_test_notification(
+        self,
+        db: AsyncSession,
+        notification_data: NotificationCreate,
+    ) -> TestNotificationResponse:
+        """Create the admin's test notification and report on its email.
+
+        The tool exists to answer one question - does a notification reach the
+        mailbox - so it waits for the answer instead of scheduling it. A task
+        that fails after the response is sent leaves the button claiming a
+        delivery that never happened.
+        """
+        await self._check_rate_limit(notification_data.user_id)
+
+        plan = await self._plan_email(db, notification_data)
+        notification = await self._persist_notification(db, notification_data, plan.channel)
+
+        if not plan.requested:
+            email_status, email_detail = "skipped", "the notification asked for no email"
+        elif plan.skip_reason == SKIP_PREFERENCE:
+            self.metrics.increment_email_skipped()
+            email_status, email_detail = "skipped", "the email switch for this type is off"
+        elif plan.skip_reason == SKIP_NO_ADDRESS:
+            self.metrics.increment_email_skipped()
+            email_status, email_detail = "skipped", "the recipient has no email address"
+        elif plan.skip_reason == SKIP_NO_PROVIDER:
+            self.metrics.increment_email_skipped()
+            email_status, email_detail = "skipped", "no email provider is configured"
+        else:
+            try:
+                result = await self._deliver_email(notification_data, plan.recipient, plan.delivery)
+                email_status, email_detail = result.status, result.detail
+            except Exception as e:
+                email_status, email_detail = "failed", str(e)[:200]
+
+        return TestNotificationResponse(
+            **NotificationResponse.model_validate(notification).model_dump(),
+            email_status=email_status,
+            email_detail=email_detail,
+        )
+
+    async def _plan_email(
+        self,
+        db: AsyncSession,
+        notification_data: NotificationCreate,
+    ) -> _EmailPlan:
+        """What the notification asked for, and what this deployment can deliver.
+
+        The stored channel must not claim a delivery that never happened, so the
+        decision is made once here: an email a preference refused, one with no
+        address to go to, or one with no provider behind it becomes an in-app
+        notification, and the reason is kept for the caller to report.
+        """
+        if notification_data.channel != "email":
+            return _EmailPlan(requested=False, channel=notification_data.channel)
+
+        allowed = True
+        try:
+            # Local import keeps the notification module independent of the
+            # RBAC module's import graph at load time.
+            from src.services.rbac_service import RBACService
+
+            rbac_service = RBACService(db)
+            stored = await rbac_service.get_setting(
+                NOTIFICATION_PREFERENCE_SETTING_KEY,
+                default_value=json.dumps(default_notification_preferences()),
+            )
+            preferences = parse_notification_preferences(stored)
+            flags = preferences.get(notification_data.type)
+            if flags and not flags["email_enabled"]:
+                allowed = False
+        except Exception as e:
+            logger.warning(
+                "Admin email preference lookup failed; allowing delivery",
+                extra={
+                    "user": notification_data.user_id,
+                    "type": notification_data.type,
+                    "error": str(e)[:200],
+                },
+            )
+
+        if not allowed:
+            return _EmailPlan(requested=True, channel="in_app", skip_reason=SKIP_PREFERENCE)
+
+        recipient = await self._resolve_recipient_email(db, notification_data.user_id)
+        if not recipient:
+            return _EmailPlan(requested=True, channel="in_app", skip_reason=SKIP_NO_ADDRESS)
+
+        delivery = await self._load_email_delivery(db)
+        if not (smtp_configured() or api_configured(delivery)):
+            return _EmailPlan(requested=True, channel="in_app", skip_reason=SKIP_NO_PROVIDER)
+
+        return _EmailPlan(
+            requested=True,
+            channel="email",
+            recipient=recipient,
+            delivery=delivery,
+        )
+
+    async def _persist_notification(
+        self,
+        db: AsyncSession,
+        notification_data: NotificationCreate,
+        channel: str,
+    ) -> Notification:
+        """Store the notification and tell the reader it exists."""
         expires_at = datetime.now() + timedelta(days=settings.NOTIFICATION_RETENTION_DAYS)
 
-        # Create notification
         notification = Notification(
             user_id=notification_data.user_id,
             type=notification_data.type,
@@ -126,45 +261,17 @@ class NotificationService:
         # popup follow the event instead of waiting for the 30s poll.
         await self._publish_sse_event(notification)
 
-        # Log creation
         logger.info(
             f"Notification created: user={notification_data.user_id}, type={notification_data.type}"
         )
 
-        # Increment metrics
         self.metrics.increment_notification_created(
             type=notification_data.type,
             priority=notification_data.priority,
             channel=channel,
         )
 
-        if email_requested:
-            if not email_allowed:
-                self.metrics.increment_email_skipped()
-                logger.info(
-                    "Email notification skipped by preference",
-                    extra={"user": notification_data.user_id, "type": notification_data.type},
-                )
-            elif not email_recipient:
-                self.metrics.increment_email_skipped()
-                logger.warning(
-                    "Email notification skipped: user has no email address",
-                    extra={"user": notification_data.user_id, "type": notification_data.type},
-                )
-            elif not email_deliverable:
-                self.metrics.increment_email_skipped()
-                logger.warning(
-                    "Email notification skipped: no provider configured",
-                    extra={"user": notification_data.user_id, "type": notification_data.type},
-                )
-            else:
-                self._schedule_email(
-                    notification_data.model_copy(deep=True),
-                    email_recipient,
-                    delivery,
-                )
-
-        return NotificationResponse.model_validate(notification)
+        return notification
 
     def _schedule_email(
         self,
@@ -209,28 +316,39 @@ class NotificationService:
         result = await db.execute(select(AuthUser.email).where(AuthUser.username == username))
         return result.scalar_one_or_none()
 
+    async def _deliver_email(
+        self,
+        notification_data: NotificationCreate,
+        recipient: str,
+        delivery: dict[str, Any],
+    ) -> EmailSendResult:
+        """Send one notification email, letting the caller decide how to report it."""
+        html_body, text_body = _render_email_body(notification_data)
+        message = EmailMessage(
+            recipients=[recipient],
+            subject=notification_data.title,
+            html_body=html_body,
+            text_body=text_body,
+            requested_by=notification_data.type,
+        )
+        return await self.email_service.send(message, delivery=delivery)
+
     async def _send_notification_email(
         self,
         notification_data: NotificationCreate,
         recipient: str,
         delivery: dict[str, Any],
     ) -> None:
-        html_body = (
-            f"<p>{escape(notification_data.title)}</p><p>{escape(notification_data.message)}</p>"
-        )
-        message = EmailMessage(
-            recipients=[recipient],
-            subject=notification_data.title,
-            html_body=html_body,
-            text_body=notification_data.message,
-            requested_by=notification_data.type,
-        )
         try:
-            await self.email_service.send(message, delivery=delivery)
-        except Exception:
+            await self._deliver_email(notification_data, recipient, delivery)
+        except Exception as e:
             logger.warning(
                 "Email notification dispatch failed",
-                extra={"user": notification_data.user_id, "type": notification_data.type},
+                extra={
+                    "user": notification_data.user_id,
+                    "type": notification_data.type,
+                    "error": str(e)[:200],
+                },
             )
 
     async def get_user_notifications(

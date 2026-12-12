@@ -307,6 +307,11 @@ class PATService:
                         related_type="pat",
                         priority="high",
                         channel="email",
+                        email_details={
+                            "Token": token.name,
+                            "Expires at": token.expires_at.strftime("%Y-%m-%d %H:%M"),
+                            "Days remaining": str(days_remaining),
+                        },
                     ),
                 )
                 notified += 1

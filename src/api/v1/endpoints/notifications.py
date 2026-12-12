@@ -15,6 +15,7 @@ from src.schemas.notification import (
     NotificationResponse,
     NotificationStats,
     TestNotificationRequest,
+    TestNotificationResponse,
 )
 from src.services.notification_service import NotificationService
 from src.services.rbac_service import RBACService
@@ -309,14 +310,14 @@ async def delete_notification(
         )
 
 
-@router.post("/test")
+@router.post("/test", response_model=TestNotificationResponse)
 async def send_test_notification(
     request: TestNotificationRequest,
     db: Annotated[AsyncSession, Depends(get_db_session)],
     current_user: Annotated[AuthUser, Depends(get_current_user_with_token)],
     service: Annotated[NotificationService, Depends(get_notification_service)],
     rbac_service: Annotated[RBACService, Depends(get_rbac_service)],
-) -> NotificationResponse:
+) -> TestNotificationResponse:
     """
     Send a test notification to the current user (admin tool)
 
@@ -331,7 +332,7 @@ async def send_test_notification(
         rbac_service: Permission service
 
     Returns:
-        NotificationResponse: Created test notification
+        TestNotificationResponse: The created notification and the email outcome
 
     Raises:
         HTTPException: 403 if the user cannot manage settings, 429 if rate limited
@@ -348,7 +349,7 @@ async def send_test_notification(
             channel=request.channel,
         )
 
-        return await service.create_notification(db=db, notification_data=notification_data)
+        return await service.create_test_notification(db=db, notification_data=notification_data)
     except ValueError as e:
         # Rate limit exceeded
         raise HTTPException(

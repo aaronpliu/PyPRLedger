@@ -85,6 +85,10 @@ class NotificationCreate(NotificationBase):
     """Schema for creating a new notification"""
 
     user_id: str = Field(..., description="Target user username")
+    email_details: dict[str, str] | None = Field(
+        default=None,
+        description="Facts about the scenario, listed in the email body",
+    )
 
 
 class NotificationResponse(NotificationBase):
@@ -98,6 +102,16 @@ class NotificationResponse(NotificationBase):
     expires_at: datetime | None = Field(None, description="Expiration timestamp")
 
     model_config = {"from_attributes": True}
+
+
+class TestNotificationResponse(NotificationResponse):
+    """The admin's test notification plus what happened to its email."""
+
+    email_status: str = Field(description="sent, skipped or failed")
+    email_detail: str | None = Field(
+        default=None,
+        description="The provider's answer, or why no email was sent",
+    )
 
 
 class NotificationListResponse(BaseModel):

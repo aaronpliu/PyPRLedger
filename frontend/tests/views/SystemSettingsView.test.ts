@@ -17,7 +17,9 @@ import { notificationsApi } from '@/api/notifications'
 import enMessages from '@/locales/en.json'
 
 vi.mock('@/api/notifications', () => ({
-  notificationsApi: { sendTestNotification: vi.fn() },
+  notificationsApi: {
+    sendTestNotification: vi.fn().mockResolvedValue({ email_status: 'sent' }),
+  },
 }))
 
 // `createBanner` is a real helper the view uses, so the module is only partly faked.
@@ -796,6 +798,28 @@ describe('SystemSettingsView Confluence publishing targets', () => {
 
     expect(notificationsApi.sendTestNotification).toHaveBeenCalledWith(
       expect.objectContaining({ channel: 'email' })
+    )
+  })
+
+  it('says when the test notification was created but no email went out', async () => {
+    vi.mocked(notificationsApi.sendTestNotification).mockResolvedValueOnce({
+      email_status: 'skipped',
+      email_detail: 'no email provider is configured',
+    } as any)
+    const warn = vi.spyOn(ElMessage, 'warning')
+
+    const { wrapper } = await mountView([])
+    const testEmail = wrapper
+      .findAll('.notification-preference-actions button')
+      .find((button) => button.text() === enMessages.notifications.send_test_email)
+    await testEmail!.trigger('click')
+    await flushPromises()
+
+    expect(warn).toHaveBeenCalledWith(
+      enMessages.notifications.test_email_not_sent.replace(
+        '{reason}',
+        'no email provider is configured'
+      )
     )
   })
 })

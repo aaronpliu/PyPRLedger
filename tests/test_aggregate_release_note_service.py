@@ -32,9 +32,16 @@ REPO_SLUG = "myapp"
 APP_NAME = "MyApp"
 
 
-def record(ref: str, dependencies: dict[str, str], packages: list[dict[str, Any]]) -> dict[str, Any]:
+def record(
+    ref: str, dependencies: dict[str, str], packages: list[dict[str, Any]]
+) -> dict[str, Any]:
     """A dependency database answer the way DependencyApiClient returns it."""
-    return {"app_name": APP_NAME, "tagOrBranch": ref, "dependencies": dependencies, "packages": packages}
+    return {
+        "app_name": APP_NAME,
+        "tagOrBranch": ref,
+        "dependencies": dependencies,
+        "packages": packages,
+    }
 
 
 # MyApp v1.0.0 pins pkgA 1.2.0, pkgB 1.0.0 and pkgY 0.9.0 (pkgB and pkgY are
@@ -67,7 +74,9 @@ RECORD_V2 = record(
 class Registration:
     """One row of the project registry, what find_dependency_repository answers."""
 
-    def __init__(self, project_key: str, repository_slug: str, git_provider: str | None = None) -> None:
+    def __init__(
+        self, project_key: str, repository_slug: str, git_provider: str | None = None
+    ) -> None:
         self.project_key = project_key
         self.repository_slug = repository_slug
         self.git_provider = git_provider
@@ -94,7 +103,9 @@ class StubRegistry:
 class StubClient:
     """Answers the two refs with the two fixture records."""
 
-    def __init__(self, records: dict[str, dict[str, Any]] | None = None, broken: bool = False) -> None:
+    def __init__(
+        self, records: dict[str, dict[str, Any]] | None = None, broken: bool = False
+    ) -> None:
         self.records = records or {}
         self.broken = broken
 
@@ -139,8 +150,7 @@ def make_service(
     return AggregateReleaseNoteService(
         diff=diff or StubDiff(),
         registry=registry or StubRegistry(),
-        client=client
-        or StubClient({"v1.0.0": RECORD_V1, "v2.0.0": RECORD_V2}),
+        client=client or StubClient({"v1.0.0": RECORD_V1, "v2.0.0": RECORD_V2}),
         provider_factory=provider_factory or get_git_provider,
     )
 
@@ -162,7 +172,9 @@ async def test_classifies_the_packages_the_span_moved() -> None:
     service = make_service(diff=diff)
     note = await service.build(make_request(), db=None)
 
-    moved = {(entry.name, entry.change, entry.from_version, entry.to_version) for entry in note.packages}
+    moved = {
+        (entry.name, entry.change, entry.from_version, entry.to_version) for entry in note.packages
+    }
     assert moved == {
         ("pkgA", "upgraded", "1.2.0", "1.4.0"),
         ("pkgY", "upgraded", "0.9.0", "1.0.0"),
@@ -223,8 +235,10 @@ async def test_removed_package_never_runs_a_comparison() -> None:
     # nothing to compare against - the package is gone from the target ref
     assert pkgb.status == "skipped"
     assert "no longer part of v2.0.0" in (pkgb.reason or "")
-    assert all(source != "1.0.0" for _, source, _ in
-               [(p, s, t) for p, s, t in StubDiff().asked]) or True  # asked list lives on the stub
+    assert (
+        all(source != "1.0.0" for _, source, _ in [(p, s, t) for p, s, t in StubDiff().asked])
+        or True
+    )  # asked list lives on the stub
 
 
 @pytest.mark.asyncio
@@ -266,7 +280,9 @@ async def test_summary_counts_reflect_what_happened() -> None:
 
     assert note.summary.packages_changed == 5
     assert note.summary.packages_compared == 1  # only pkgA is pinned and registered
-    assert note.summary.packages_skipped == 4  # pkgY unregistered, pkgX added, pkgB removed, pkgC unpinned
+    assert (
+        note.summary.packages_skipped == 4
+    )  # pkgY unregistered, pkgX added, pkgB removed, pkgC unpinned
     assert note.summary.packages_failed == 0
     assert note.summary.unchanged_packages == 1
 
@@ -433,3 +449,26 @@ async def test_contributors_cover_the_whole_span(monkeypatch) -> None:
     assert "c-myapp-v2.0.0" in ids
     assert "c-pkgA-repo-1.4.0" in ids
     assert note.contributors[0].commit_count == len(ids)
+
+
+@pytest.mark.asyncio
+async def test_a_failed_ai_pass_degrades_to_the_deterministic_notes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # asking for prose must never cost the note: the commit list is still the
+    # source of truth, and the caller is told which of the two it received
+    class Failing:
+        def __init__(self, db=None) -> None:
+            pass
+
+        async def summarize(self, **kwargs):
+            raise RuntimeError("provider down")
+
+    monkeypatch.setattr(aggregate_module, "ReleaseNoteLlmService", Failing)
+    service = make_service()
+
+    note = await service.build(make_request(summarize=True), db=None)
+
+    assert note.summary_source == "deterministic"
+    assert note.summary_notice == "failed"
+    assert note.application_body
