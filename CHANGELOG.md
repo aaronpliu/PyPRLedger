@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.46.2] - 2026-12-12
+
+**Backend Version**: 1.46.2
+**Frontend Version**: 1.43.1
+
+### Added
+- The aggregate release note answers one question in one call: what does this release carry? `POST /api/v1/release/aggregate-note/build` compares the application between two refs and, from the dependency database's own records, adds every pinned package the span moved - each compared between its two versions and rendered like a release note, with the same categorized sections, ticket links and authors. The optional `summarize` flag runs one AI pass over the application's commits; package sections stay deterministic, so a release with fifty packages does not cost fifty model calls. A package that cannot be compared is `skipped` with its reason or `failed` with the provider error, never silently missing, and an application the database holds no record for degrades to its own comparison (`dependency_source = "none"`) rather than guessing at packages. `POST /api/v1/release/aggregate-note/plan` returns the versions alone for a preview that needs no comparison
+- `docs/RELEASE_NOTE_API.md` documents the call for a CI pipeline: authentication with a personal access token, every field of the request, what each response field means, the preconditions (the repository must be registered as an application, the dependency database and the LLM must be configured), the `jq` snippet that assembles the returned sections into one markdown document, and a gate a pipeline can use when a degraded note should fail the build
+
+### Fixed
+- The aggregate release note endpoints declared the caller's repository access and never used it, so any authenticated user could build a note for any repository. Both `build` and `plan` now refuse an ungranted `(project_key, repository_slug)` with 403 before any comparison runs, which is what makes the endpoints safe to call from CI with a service account's token
+- Notification emails now carry the facts of their own scenario: a review assignment names the pull request, project, repository and reviewer; a delegation names the role, the counterparty and the expiry; a token reminder names the token, its expiry and the days left; a system alert names the pull request and the failed record. The facts are listed under the message in both the HTML and the plain-text part. The admin "Send Test Email" action waits for the answer instead of scheduling it and reports `sent`, `skipped` (with the reason) or `failed` (with the provider's response), so a refused delivery no longer shows as a success
+
+---
+
 ## [1.46.1.0] - 2026-12-10
 
 **Backend Version**: 1.46.1
