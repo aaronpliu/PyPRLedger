@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
 import { createI18n } from 'vue-i18n'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import dayjs from 'dayjs'
 import SystemSettingsView from '@/views/admin/SystemSettingsView.vue'
 import {
@@ -93,7 +94,11 @@ function emailDeliverySettings(
   }
 }
 
-async function mountView(banners: BannerItem[], confluence: ConfluenceSettings = noTargets()) {
+async function mountView(
+  banners: BannerItem[],
+  confluence: ConfluenceSettings = noTargets(),
+  section?: string
+) {
   vi.mocked(rbacApi.getRegistrationEnabled).mockResolvedValue({ registration_enabled: true })
   vi.mocked(rbacApi.getLlmConfig).mockResolvedValue({
     enabled: false,
@@ -134,8 +139,17 @@ async function mountView(banners: BannerItem[], confluence: ConfluenceSettings =
   }))
   vi.mocked(rbacApi.resetEmailDelivery).mockResolvedValue(emailDelivery)
 
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/admin/settings', name: 'SystemSettings', component: SystemSettingsView }],
+  })
+  await router.push(section ? `/admin/settings?section=${section}` : '/admin/settings')
+  await router.isReady()
+
   const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: enMessages } })
-  const wrapper = mount(SystemSettingsView, { global: { plugins: [ElementPlus, i18n] } })
+  const wrapper = mount(SystemSettingsView, {
+    global: { plugins: [ElementPlus, i18n, router] },
+  })
   mountedWrappers.push(wrapper)
   await flushPromises()
   // The dialogs are append-to-body, so their DOM teleports outside the
@@ -144,6 +158,7 @@ async function mountView(banners: BannerItem[], confluence: ConfluenceSettings =
   const bodyDialogs = () => Array.from(document.body.querySelectorAll('.el-dialog'))
   return {
     wrapper,
+    router,
     dialog: () => new DOMWrapper(bodyDialogs()[0]),
     targetDialog: () => {
       const dialogs = bodyDialogs()
@@ -220,7 +235,7 @@ describe('SystemSettingsView banner management', () => {
         start_date: START,
       }),
       banner({ id: 'b', content: 'Shipped', level: 'success' }),
-    ])
+    ], noTargets(), 'appearance')
 
     const rows = wrapper.findAll('.el-table__row')
     expect(rows).toHaveLength(2)
@@ -237,14 +252,14 @@ describe('SystemSettingsView banner management', () => {
   })
 
   it('says so when there is nothing to manage', async () => {
-    const { wrapper } = await mountView([])
+    const { wrapper } = await mountView([], noTargets(), 'appearance')
 
     expect(wrapper.findAll('.el-table__row')).toHaveLength(0)
     expect(wrapper.text()).toContain(messages.bannerEmpty)
   })
 
   it('adds a banner from the dialog', async () => {
-    const { wrapper, dialog } = await mountView([])
+    const { wrapper, dialog } = await mountView([], noTargets(), 'appearance')
 
     await wrapper.find('[data-test="banner-add"]').trigger('click')
     await dialog().find('textarea').setValue('New notice')
@@ -258,7 +273,7 @@ describe('SystemSettingsView banner management', () => {
   })
 
   it('opens one banner for editing and saves it back', async () => {
-    const { wrapper, dialog } = await mountView([banner({ id: 'a', content: 'Before' })])
+    const { wrapper, dialog } = await mountView([banner({ id: 'a', content: 'Before' })], noTargets(), 'appearance')
 
     await wrapper.find('[data-test="banner-edit"]').trigger('click')
     const textarea = dialog().find('textarea')
@@ -277,7 +292,7 @@ describe('SystemSettingsView banner management', () => {
     const { wrapper } = await mountView([
       banner({ id: 'a', content: 'Keep' }),
       banner({ id: 'b', content: 'Drop' }),
-    ])
+    ], noTargets(), 'appearance')
 
     await wrapper.findAll('[data-test="banner-remove"]')[1].trigger('click')
     await flushPromises()
@@ -289,7 +304,7 @@ describe('SystemSettingsView banner management', () => {
 
   it('leaves everything alone when the delete is dismissed', async () => {
     vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('dismissed')
-    const { wrapper } = await mountView([banner({ id: 'a', content: 'Still here' })])
+    const { wrapper } = await mountView([banner({ id: 'a', content: 'Still here' })], noTargets(), 'appearance')
 
     await wrapper.find('[data-test="banner-remove"]').trigger('click')
     await flushPromises()
@@ -302,7 +317,7 @@ describe('SystemSettingsView banner management', () => {
     const { wrapper } = await mountView([
       banner({ id: 'a', content: 'Notice', enabled: true }),
       banner({ id: 'b', content: 'Other', enabled: true }),
-    ])
+    ], noTargets(), 'appearance')
 
     await wrapper.findAll('[data-test="banner-enabled"] input')[0].setValue(false)
     await flushPromises()
@@ -316,7 +331,7 @@ describe('SystemSettingsView banner management', () => {
   it('leaves the switch where it was when the write fails', async () => {
     // The view logs the failure; that noise is not what this test is about.
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    const { wrapper } = await mountView([banner({ id: 'a', content: 'Notice', enabled: true })])
+    const { wrapper } = await mountView([banner({ id: 'a', content: 'Notice', enabled: true })], noTargets(), 'appearance')
     vi.mocked(rbacApi.updateBanner).mockRejectedValue(new Error('nope'))
 
     await wrapper.find('[data-test="banner-enabled"] input').setValue(false)
@@ -327,7 +342,7 @@ describe('SystemSettingsView banner management', () => {
   })
 
   it('will not save a banner without a message', async () => {
-    const { wrapper, dialog } = await mountView([])
+    const { wrapper, dialog } = await mountView([], noTargets(), 'appearance')
 
     await wrapper.find('[data-test="banner-add"]').trigger('click')
     await dialog().find('[data-test="banner-save"]').trigger('click')
@@ -391,7 +406,8 @@ describe('SystemSettingsView Confluence publishing targets', () => {
             configured: true,
           }),
         ],
-      })
+      }),
+      'integration'
     )
 
     // The instance defaults are on the page, so the fallback has a visible floor.
@@ -435,7 +451,8 @@ describe('SystemSettingsView Confluence publishing targets', () => {
             enabled_source: 'project',
           }),
         ],
-      })
+      }),
+      'integration'
     )
 
     const cells = wrapper
@@ -465,7 +482,8 @@ describe('SystemSettingsView Confluence publishing targets', () => {
           { project_key: 'OTHER', space_key: '', parent_page_id: '', enabled: false, auto_sync: null },
           { project_key: 'THIRD', space_key: '', parent_page_id: '', enabled: null, auto_sync: false },
         ],
-      })
+      }),
+      'integration'
     )
 
     const rows = wrapper.findAll('[data-test="confluence-projects"] .el-table__row')
@@ -483,13 +501,13 @@ describe('SystemSettingsView Confluence publishing targets', () => {
   })
 
   it('says so when no project has a default of its own', async () => {
-    const { wrapper } = await mountView([], noTargets())
+    const { wrapper } = await mountView([], noTargets(), 'integration')
 
     expect(wrapper.text()).toContain(messages.confluenceProjectsEmpty)
   })
 
   it('adds a project default, sending only what the dialog decided', async () => {
-    const { wrapper, targetDialog } = await mountView([], noTargets({ resolved: [resolvedRow()] }))
+    const { wrapper, targetDialog } = await mountView([], noTargets({ resolved: [resolvedRow()] }), 'integration')
 
     await wrapper.find('[data-test="confluence-project-add"]').trigger('click')
     await targetDialog().findComponent({ name: 'ElSelect' }).setValue('PROJ')
@@ -529,7 +547,8 @@ describe('SystemSettingsView Confluence publishing targets', () => {
           },
         ],
         resolved: [resolvedRow({ space_key: 'PROJSPACE', space_source: 'project' })],
-      })
+      }),
+      'integration'
     )
 
     await wrapper.find('[data-test="confluence-repository-edit"]').trigger('click')
@@ -576,7 +595,8 @@ describe('SystemSettingsView Confluence publishing targets', () => {
             auto_sync: false,
           },
         ],
-      })
+      }),
+      'integration'
     )
 
     await wrapper.find('[data-test="confluence-project-edit"]').trigger('click')
@@ -601,7 +621,7 @@ describe('SystemSettingsView Confluence publishing targets', () => {
 
   it('refuses a target that decides nothing', async () => {
     const warn = vi.spyOn(ElMessage, 'warning')
-    const { wrapper, targetDialog } = await mountView([], noTargets({ resolved: [resolvedRow()] }))
+    const { wrapper, targetDialog } = await mountView([], noTargets({ resolved: [resolvedRow()] }), 'integration')
 
     await wrapper.find('[data-test="confluence-project-add"]').trigger('click')
     await targetDialog().findComponent({ name: 'ElSelect' }).setValue('PROJ')
@@ -614,7 +634,7 @@ describe('SystemSettingsView Confluence publishing targets', () => {
 
   it('refuses a parent page that is not a number', async () => {
     const warn = vi.spyOn(ElMessage, 'warning')
-    const { wrapper, targetDialog } = await mountView([], noTargets({ resolved: [resolvedRow()] }))
+    const { wrapper, targetDialog } = await mountView([], noTargets({ resolved: [resolvedRow()] }), 'integration')
 
     await wrapper.find('[data-test="confluence-project-add"]').trigger('click')
     await targetDialog().findComponent({ name: 'ElSelect' }).setValue('PROJ')
@@ -643,7 +663,8 @@ describe('SystemSettingsView Confluence publishing targets', () => {
             auto_sync: null,
           },
         ],
-      })
+      }),
+      'integration'
     )
 
     await wrapper.find('[data-test="confluence-project-remove"]').trigger('click')
@@ -669,7 +690,8 @@ describe('SystemSettingsView Confluence publishing targets', () => {
           },
         ],
         resolved: [resolvedRow({ space_key: 'OWN', space_source: 'repository', configured: true })],
-      })
+      }),
+      'integration'
     )
 
     await wrapper.find('[data-test="confluence-repository-clear"]').trigger('click')
@@ -692,7 +714,8 @@ describe('SystemSettingsView Confluence publishing targets', () => {
             auto_sync: null,
           },
         ],
-      })
+      }),
+      'integration'
     )
 
     await wrapper.find('[data-test="confluence-project-remove"]').trigger('click')
@@ -709,7 +732,8 @@ describe('SystemSettingsView Confluence publishing targets', () => {
           resolvedRow({ repository_slug: 'api', app_name: 'API' }),
           resolvedRow({ repository_slug: 'web', app_name: 'Web' }),
         ],
-      })
+      }),
+      'integration'
     )
 
     await wrapper.find('.target-search input').setValue('web')
@@ -721,7 +745,7 @@ describe('SystemSettingsView Confluence publishing targets', () => {
   })
 
   it('switches the automatic path off without touching publishing', async () => {
-    const { wrapper, targetDialog } = await mountView([], noTargets({ resolved: [resolvedRow()] }))
+    const { wrapper, targetDialog } = await mountView([], noTargets({ resolved: [resolvedRow()] }), 'integration')
 
     await wrapper.find('[data-test="confluence-project-add"]').trigger('click')
     await targetDialog().findComponent({ name: 'ElSelect' }).setValue('PROJ')
@@ -748,7 +772,7 @@ describe('SystemSettingsView Confluence publishing targets', () => {
   })
 
   it('stops publishing without deciding the automatic path', async () => {
-    const { wrapper, targetDialog } = await mountView([], noTargets({ resolved: [resolvedRow()] }))
+    const { wrapper, targetDialog } = await mountView([], noTargets({ resolved: [resolvedRow()] }), 'integration')
 
     await wrapper.find('[data-test="confluence-project-add"]').trigger('click')
     await targetDialog().findComponent({ name: 'ElSelect' }).setValue('PROJ')
@@ -773,7 +797,7 @@ describe('SystemSettingsView Confluence publishing targets', () => {
   })
 
   it('lets an admin manage system-wide email switches and test delivery', async () => {
-    const { wrapper } = await mountView([])
+    const { wrapper } = await mountView([], noTargets(), 'notification')
 
     expect(wrapper.text()).toContain(messages.notificationPreferences)
     expect(wrapper.findAll('.notification-preference-item')).toHaveLength(1)
@@ -808,7 +832,7 @@ describe('SystemSettingsView Confluence publishing targets', () => {
     } as any)
     const warn = vi.spyOn(ElMessage, 'warning')
 
-    const { wrapper } = await mountView([])
+    const { wrapper } = await mountView([], noTargets(), 'notification')
     const testEmail = wrapper
       .findAll('.notification-preference-actions button')
       .find((button) => button.text() === enMessages.notifications.send_test_email)
@@ -835,7 +859,7 @@ describe('SystemSettingsView email delivery', () => {
   })
 
   it('shows the saved call document as indented JSON', async () => {
-    const { wrapper } = await mountView([])
+    const { wrapper } = await mountView([], noTargets(), 'notification')
     const editor = wrapper.find('[data-test="email-delivery-editor"]')
 
     expect((editor.element as HTMLTextAreaElement).value).toBe(
@@ -845,7 +869,7 @@ describe('SystemSettingsView email delivery', () => {
   })
 
   it('reports invalid JSON and refuses to save it', async () => {
-    const { wrapper } = await mountView([])
+    const { wrapper } = await mountView([], noTargets(), 'notification')
 
     await wrapper.find('[data-test="email-delivery-editor"]').setValue('{"url": }')
     await flushPromises()
@@ -861,7 +885,7 @@ describe('SystemSettingsView email delivery', () => {
   })
 
   it('saves the draft and reports it as the saved configuration', async () => {
-    const { wrapper } = await mountView([])
+    const { wrapper } = await mountView([], noTargets(), 'notification')
 
     await wrapper
       .find('[data-test="email-delivery-editor"]')
@@ -874,7 +898,7 @@ describe('SystemSettingsView email delivery', () => {
   })
 
   it('formats the draft in place', async () => {
-    const { wrapper } = await mountView([])
+    const { wrapper } = await mountView([], noTargets(), 'notification')
     const editor = wrapper.find('[data-test="email-delivery-editor"]')
 
     await editor.setValue('{"url":"https://example.test","method":"POST"}')
@@ -887,7 +911,7 @@ describe('SystemSettingsView email delivery', () => {
 
   it('asks before restoring the environment defaults', async () => {
     const confirm = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as any)
-    const { wrapper } = await mountView([])
+    const { wrapper } = await mountView([], noTargets(), 'notification')
 
     await wrapper.find('[data-test="email-delivery-reset"]').trigger('click')
     await flushPromises()
@@ -898,11 +922,108 @@ describe('SystemSettingsView email delivery', () => {
 
   it('leaves the saved document alone when the restore is dismissed', async () => {
     vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('dismissed')
-    const { wrapper } = await mountView([])
+    const { wrapper } = await mountView([], noTargets(), 'notification')
 
     await wrapper.find('[data-test="email-delivery-reset"]').trigger('click')
     await flushPromises()
 
     expect(rbacApi.resetEmailDelivery).not.toHaveBeenCalled()
+  })
+})
+
+describe('SystemSettingsView section navigation', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    mountedWrappers.splice(0).forEach((wrapper) => wrapper.unmount())
+    vi.restoreAllMocks()
+  })
+
+  it('opens on the general section and only mounts the active section', async () => {
+    const { wrapper } = await mountView([])
+
+    expect(wrapper.find('[data-test="settings-nav-general"]').attributes('aria-current')).toBe('page')
+    expect(wrapper.text()).toContain(messages.registrationEnabled)
+    expect(wrapper.find('[data-test="banner-add"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="email-delivery-editor"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="confluence-repositories"]').exists()).toBe(false)
+  })
+
+  it('switches section and records it in the URL query', async () => {
+    const { wrapper, router } = await mountView([])
+
+    await wrapper.find('[data-test="settings-nav-appearance"]').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.query.section).toBe('appearance')
+    expect(wrapper.find('[data-test="settings-nav-appearance"]').attributes('aria-current')).toBe('page')
+    expect(wrapper.find('[data-test="banner-add"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain(messages.registrationEnabled)
+  })
+
+  it('falls back to the general section when the URL names an unknown section', async () => {
+    const { wrapper } = await mountView([], noTargets(), 'unknown')
+
+    expect(wrapper.find('[data-test="settings-nav-general"]').attributes('aria-current')).toBe('page')
+    expect(wrapper.text()).toContain(messages.registrationEnabled)
+  })
+
+  it('opens the section named in the URL', async () => {
+    const { wrapper } = await mountView([], noTargets(), 'integration')
+
+    expect(wrapper.find('[data-test="settings-nav-integration"]').attributes('aria-current')).toBe('page')
+    expect(wrapper.find('[data-test="confluence-repositories"]').exists()).toBe(true)
+  })
+
+  it('shows a dirty marker and asks before leaving unsaved notification changes', async () => {
+    const confirm = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValueOnce('dismissed')
+    const { wrapper, router } = await mountView([], noTargets(), 'notification')
+
+    await wrapper
+      .find('[data-test="email-delivery-editor"]')
+      .setValue('{"url":"https://example.test"}')
+    await flushPromises()
+    expect(wrapper.find('[data-test="settings-nav-dirty-notification"]').exists()).toBe(true)
+
+    await wrapper.find('[data-test="settings-nav-general"]').trigger('click')
+    await flushPromises()
+    expect(confirm).toHaveBeenCalledWith(
+      messages.unsavedChangesConfirm,
+      messages.unsavedChangesTitle,
+      expect.objectContaining({ confirmButtonText: messages.unsavedChangesLeave })
+    )
+    expect(router.currentRoute.value.query.section).toBe('notification')
+    expect(wrapper.find('[data-test="email-delivery-editor"]').exists()).toBe(true)
+
+    confirm.mockResolvedValueOnce('confirm' as any)
+    await wrapper.find('[data-test="settings-nav-general"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.section).toBe('general')
+    expect(wrapper.find('[data-test="settings-nav-dirty-notification"]').exists()).toBe(false)
+
+    await wrapper.find('[data-test="settings-nav-notification"]').trigger('click')
+    await flushPromises()
+    expect(
+      (wrapper.find('[data-test="email-delivery-editor"]').element as HTMLTextAreaElement).value
+    ).toBe(JSON.stringify(emailDeliverySettings().delivery, null, 2))
+  })
+
+  it('summarizes each section status in the navigation', async () => {
+    const { wrapper } = await mountView(
+      [banner({ id: 'a', content: 'Live', enabled: true })],
+      noTargets(),
+      'general'
+    )
+    const nav = (key: string) => wrapper.find(`[data-test="settings-nav-${key}"]`).text()
+
+    expect(nav('general')).toContain(enMessages.common.enabled)
+    expect(nav('llm')).toContain(enMessages.common.disabled)
+    expect(nav('notification')).toContain(
+      messages.sectionNotificationStatus.replace('{on}', '1').replace('{total}', '1')
+    )
+    expect(nav('appearance')).toContain(messages.sectionBannerActive.replace('{count}', '1'))
+    expect(nav('integration')).toContain(messages.confluenceCredentialsReady)
   })
 })

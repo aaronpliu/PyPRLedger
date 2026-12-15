@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [1.46.1.0] - 2026-12-10
+## [1.46.1] - 2026-12-10
 
 **Backend Version**: 1.46.1
 **Frontend Version**: 1.43.0
