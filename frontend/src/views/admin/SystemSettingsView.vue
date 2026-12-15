@@ -16,30 +16,25 @@
           :data-test="`settings-nav-${section.key}`"
           @click="selectSection(section.key)"
         >
-          <span class="settings-nav-item__label">
-            <span class="settings-nav-item__icon">
-              <el-icon><component :is="section.icon" /></el-icon>
-            </span>
+          <span class="settings-nav-item__icon">
+            <el-icon><component :is="section.icon" /></el-icon>
+          </span>
+          <span class="settings-nav-item__body">
             <span class="settings-nav-item__text">{{ section.label }}</span>
+            <span v-if="section.status" class="settings-nav-item__status">
+              <el-tag size="small" :type="section.status.type" effect="plain">
+                {{ section.status.text }}
+              </el-tag>
+            </span>
           </span>
-          <span class="settings-nav-item__meta">
-            <el-tag
-              v-if="section.status"
-              size="small"
-              :type="section.status.type"
-              effect="plain"
-            >
-              {{ section.status.text }}
-            </el-tag>
-            <span
-              v-if="sectionDirty[section.key]"
-              class="settings-nav-dot"
-              role="status"
-              :title="t('admin.systemSettings.unsavedChangesTitle')"
-              :aria-label="t('admin.systemSettings.unsavedChangesTitle')"
-              :data-test="`settings-nav-dirty-${section.key}`"
-            />
-          </span>
+          <span
+            v-if="sectionDirty[section.key]"
+            class="settings-nav-dot"
+            role="status"
+            :title="t('admin.systemSettings.unsavedChangesTitle')"
+            :aria-label="t('admin.systemSettings.unsavedChangesTitle')"
+            :data-test="`settings-nav-dirty-${section.key}`"
+          />
         </button>
       </nav>
 
@@ -249,8 +244,8 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  flex: 0 0 232px;
-  width: 232px;
+  flex: 0 0 248px;
+  width: 248px;
   padding: 8px;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 12px;
@@ -261,18 +256,16 @@ onMounted(async () => {
 .settings-nav-item {
   position: relative;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  align-items: flex-start;
   gap: 10px;
   width: 100%;
-  min-height: 44px;
-  padding: 0 10px;
+  padding: 10px 12px;
   border: none;
   border-radius: 8px;
   background: transparent;
   color: var(--el-text-color-regular);
   font-size: 14px;
-  line-height: 1.2;
+  line-height: 1.35;
   text-align: left;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
@@ -311,13 +304,6 @@ onMounted(async () => {
   transform: translateY(-50%) scaleY(1);
 }
 
-.settings-nav-item__label {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
 .settings-nav-item__icon {
   display: inline-flex;
   align-items: center;
@@ -325,6 +311,7 @@ onMounted(async () => {
   flex: 0 0 26px;
   width: 26px;
   height: 26px;
+  margin-top: 1px;
   border-radius: 6px;
   background: var(--el-fill-color-light);
   color: var(--el-text-color-secondary);
@@ -341,35 +328,46 @@ onMounted(async () => {
   color: var(--el-color-primary);
 }
 
+.settings-nav-item__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  padding-right: 8px;
+}
+
 .settings-nav-item__text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
-.settings-nav-item__meta {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  flex: 0 1 auto;
-  min-width: 0;
-  margin-left: auto;
+.settings-nav-item__status {
+  display: flex;
+  max-width: 100%;
 }
 
-.settings-nav-item__meta .el-tag {
-  max-width: 96px;
-  height: 20px;
-  padding: 0 8px;
+.settings-nav-item__status .el-tag {
+  max-width: 100%;
+  height: auto;
+  min-height: 20px;
+  padding: 1px 8px;
   border-radius: 999px;
   font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.4;
+}
+
+.settings-nav-item__status :deep(.el-tag__content) {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .settings-nav-dot {
+  position: absolute;
+  top: 12px;
+  right: 10px;
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -409,8 +407,8 @@ onMounted(async () => {
   .settings-nav-item {
     width: auto;
     flex: 0 0 auto;
-    min-height: 36px;
-    padding: 0 10px;
+    align-items: center;
+    padding: 6px 10px;
     gap: 6px;
   }
 
@@ -418,19 +416,30 @@ onMounted(async () => {
     display: none;
   }
 
-  .settings-nav-item__label {
-    gap: 6px;
-  }
-
   .settings-nav-item__icon {
     flex: 0 0 22px;
     width: 22px;
     height: 22px;
+    margin-top: 0;
     font-size: 13px;
   }
 
-  .settings-nav-item__meta .el-tag {
+  .settings-nav-item__body {
+    flex-direction: row;
+    align-items: center;
+    padding-right: 0;
+  }
+
+  .settings-nav-item__text {
+    white-space: nowrap;
+  }
+
+  .settings-nav-item__status {
     display: none;
+  }
+
+  .settings-nav-dot {
+    position: static;
   }
 }
 </style>
