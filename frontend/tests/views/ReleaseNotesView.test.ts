@@ -1184,6 +1184,7 @@ describe('ReleaseNotesView', { timeout: 20_000 }, () => {
 
     const wrapper = mountView()
     await flushPromises()
+    expect(llmApi.getConfig).toHaveBeenCalledWith('release_note_summary')
     await selectRepository(wrapper)
 
     await buttonsByLabel(wrapper, enMessages.releaseNotes.draft_new)[0].trigger('click')

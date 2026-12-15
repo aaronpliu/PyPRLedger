@@ -87,7 +87,7 @@ const context = createSystemSettings()
 provide(SYSTEM_SETTINGS_KEY, context)
 const {
   settings,
-  llmSettings,
+  llmFeatures,
   notificationPreferences,
   confluence,
   activeBannerCount,
@@ -146,6 +146,9 @@ async function selectSection(key: SystemSettingsSection) {
 }
 
 const sections = computed<NavSection[]>(() => {
+  const featureFlags = Object.values(llmFeatures.value)
+  const llmOn = featureFlags.filter((item) => item.effective.enabled).length
+
   const flags = Object.values(notificationPreferences.value)
   const emailOn = flags.filter((item) => item.email_enabled).length
   const emailStatus: NavStatus | null = flags.length
@@ -186,9 +189,16 @@ const sections = computed<NavSection[]>(() => {
       key: 'llm',
       label: t('admin.systemSettings.sectionAi'),
       icon: MagicStick,
-      status: llmSettings.value.enabled
-        ? { type: 'success', text: llmSettings.value.model || t('common.enabled') }
-        : { type: 'info', text: t('common.disabled') },
+      status:
+        llmOn > 0
+          ? {
+              type: 'success',
+              text: t('admin.systemSettings.sectionLlmStatus', {
+                on: llmOn,
+                total: featureFlags.length,
+              }),
+            }
+          : { type: 'info', text: t('common.disabled') },
     },
     {
       key: 'notification',

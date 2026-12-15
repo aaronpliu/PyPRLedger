@@ -12,6 +12,8 @@ import {
   type ConfluenceSettings,
   type ConfluenceTargetsPayload,
   type EmailDeliverySettings,
+  type LlmFeatureConfig,
+  type LlmSettingsResponse,
   type NotificationPreferenceFlags,
 } from '@/api/rbac'
 import { notificationsApi } from '@/api/notifications'
@@ -94,18 +96,51 @@ function emailDeliverySettings(
   }
 }
 
-async function mountView(
-  banners: BannerItem[],
-  confluence: ConfluenceSettings = noTargets(),
-  section?: string
-) {
-  vi.mocked(rbacApi.getRegistrationEnabled).mockResolvedValue({ registration_enabled: true })
-  vi.mocked(rbacApi.getLlmConfig).mockResolvedValue({
+function llmFeature(patch: Partial<LlmFeatureConfig> = {}): LlmFeatureConfig {
+  return {
+    enabled: null,
+    use_base: true,
+    model: '',
+    base_url: '',
+    has_api_key: false,
+    api_key_override: false,
+    effective: { enabled: false, model: '', base_url: '', has_api_key: false },
+    ...patch,
+  }
+}
+
+function llmSettingsResponse(patch: Partial<LlmSettingsResponse> = {}): LlmSettingsResponse {
+  const base = {
     enabled: false,
     model: '',
     base_url: '',
     has_api_key: false,
-  })
+    stored: { enabled: null, model: '', base_url: '', has_api_key: false },
+    ...(patch.base ?? {}),
+  }
+  return {
+    enabled: base.enabled,
+    model: base.model,
+    base_url: base.base_url,
+    has_api_key: base.has_api_key,
+    base,
+    env: { enabled: false, model: '', base_url: '', has_api_key: false, ...(patch.env ?? {}) },
+    features: {
+      page_agent: llmFeature(patch.features?.page_agent),
+      release_note_summary: llmFeature(patch.features?.release_note_summary),
+    },
+  }
+}
+
+async function mountView(
+  banners: BannerItem[],
+  confluence: ConfluenceSettings = noTargets(),
+  section?: string,
+  llmResponse: LlmSettingsResponse = llmSettingsResponse()
+) {
+  vi.mocked(rbacApi.getRegistrationEnabled).mockResolvedValue({ registration_enabled: true })
+  vi.mocked(rbacApi.getLlmConfig).mockResolvedValue(llmResponse)
+  vi.mocked(rbacApi.updateLlmConfig).mockResolvedValue({ message: 'ok' })
   vi.mocked(rbacApi.getBanner).mockResolvedValue({ banners })
   vi.mocked(rbacApi.getFestivalAnimation).mockResolvedValue({ festivals: [] })
   vi.mocked(rbacApi.getConfluenceTargets).mockResolvedValue(confluence)
@@ -1025,5 +1060,93 @@ describe('SystemSettingsView section navigation', () => {
     )
     expect(nav('appearance')).toContain(messages.sectionBannerActive.replace('{count}', '1'))
     expect(nav('integration')).toContain(messages.confluenceCredentialsReady)
+  })
+})
+
+describe('SystemSettingsView LLM feature settings', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    mountedWrappers.splice(0).forEach((wrapper) => wrapper.unmount())
+    vi.restoreAllMocks()
+  })
+
+  it('shows the base LLM and both feature cards', async () => {
+    const { wrapper } = await mountView([], noTargets(), 'llm')
+
+    expect(wrapper.text()).toContain(messages.llmBase)
+    expect(wrapper.text()).toContain(messages.llmPageAgent)
+    expect(wrapper.text()).toContain(messages.llmReleaseNoteSummary)
+    expect(wrapper.find('[data-test="llm-feature-enabled-page_agent"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="llm-feature-enabled-release_note_summary"]').exists()).toBe(
+      true
+    )
+  })
+
+  it('saves base and feature changes independently', async () => {
+    const { wrapper } = await mountView([], noTargets(), 'llm')
+
+    await wrapper.find('[data-test="llm-base-enabled"] input').setValue(true)
+    await flushPromises()
+    expect(rbacApi.updateLlmConfig).toHaveBeenCalledWith({ enabled: true })
+
+    vi.mocked(rbacApi.updateLlmConfig).mockClear()
+    await wrapper.find('[data-test="llm-feature-enabled-page_agent"] input').setValue(true)
+    await flushPromises()
+    expect(rbacApi.updateLlmConfig).toHaveBeenCalledWith({
+      features: { page_agent: { enabled: true } },
+    })
+
+    vi.mocked(rbacApi.updateLlmConfig).mockClear()
+    await wrapper.find('[data-test="llm-feature-use-base-release_note_summary"] input').setValue(false)
+    await flushPromises()
+    expect(rbacApi.updateLlmConfig).toHaveBeenCalledWith({
+      features: { release_note_summary: { use_base: false } },
+    })
+  })
+
+  it('shows and saves custom connection fields when a feature does not use the base', async () => {
+    const custom = llmSettingsResponse({
+      features: {
+        page_agent: llmFeature({
+          use_base: false,
+          model: 'custom-model',
+          base_url: 'https://custom.local/v1',
+          api_key_override: true,
+          effective: {
+            enabled: true,
+            model: 'custom-model',
+            base_url: 'https://custom.local/v1',
+            has_api_key: false,
+          },
+        }),
+        release_note_summary: llmFeature(),
+      },
+    })
+    const { wrapper } = await mountView([], noTargets(), 'llm', custom)
+
+    const model = wrapper.find('[data-test="llm-feature-model-page_agent"]')
+    expect((model.element as HTMLInputElement).value).toBe('custom-model')
+    expect(wrapper.find('[data-test="llm-feature-model-release_note_summary"]').exists()).toBe(
+      false
+    )
+
+    await model.setValue('another-model')
+    await model.trigger('blur')
+    await flushPromises()
+    expect(rbacApi.updateLlmConfig).toHaveBeenCalledWith({
+      features: { page_agent: { model: 'another-model' } },
+    })
+
+    vi.mocked(rbacApi.updateLlmConfig).mockClear()
+    const apiKey = wrapper.find('[data-test="llm-feature-api-key-page_agent"]')
+    await apiKey.setValue('sk-feature')
+    await apiKey.trigger('blur')
+    await flushPromises()
+    expect(rbacApi.updateLlmConfig).toHaveBeenCalledWith({
+      features: { page_agent: { api_key: 'sk-feature', api_key_override: true } },
+    })
   })
 })

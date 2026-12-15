@@ -11,6 +11,10 @@ import {
   type ConfluenceTargetsPayload,
   type EmailDeliverySettings,
   type FestivalConfig,
+  type LlmEffectiveConfig,
+  type LlmFeatureConfig,
+  type LlmFeatureKey,
+  type LlmFeatureUpdate,
   type NotificationPreferenceFlags,
 } from '@/api/rbac'
 
@@ -35,6 +39,29 @@ function clonePreferences(
   return JSON.parse(JSON.stringify(preferences)) as Record<string, NotificationPreferenceFlags>
 }
 
+function emptyLlmEffective(): LlmEffectiveConfig {
+  return { enabled: false, model: '', base_url: '', has_api_key: false }
+}
+
+function emptyLlmFeature(): LlmFeatureConfig {
+  return {
+    enabled: null,
+    use_base: true,
+    model: '',
+    base_url: '',
+    has_api_key: false,
+    api_key_override: false,
+    effective: emptyLlmEffective(),
+  }
+}
+
+function emptyLlmFeatures(): Record<LlmFeatureKey, LlmFeatureConfig> {
+  return {
+    page_agent: emptyLlmFeature(),
+    release_note_summary: emptyLlmFeature(),
+  }
+}
+
 export function createSystemSettings() {
   const { t } = useI18n()
 
@@ -49,6 +76,12 @@ export function createSystemSettings() {
     base_url: '',
     api_key: '',
     has_api_key: false,
+  })
+  const llmEnv = ref<LlmEffectiveConfig>(emptyLlmEffective())
+  const llmFeatures = ref<Record<LlmFeatureKey, LlmFeatureConfig>>(emptyLlmFeatures())
+  const llmFeatureApiKeyInputs = ref<Record<LlmFeatureKey, string>>({
+    page_agent: '',
+    release_note_summary: '',
   })
   const llmSaving = ref(false)
 
@@ -168,11 +201,22 @@ export function createSystemSettings() {
   const loadLlmSettings = async () => {
     try {
       const response = await rbacApi.getLlmConfig()
-      llmSettings.value.enabled = response.enabled
-      llmSettings.value.model = response.model
-      llmSettings.value.base_url = response.base_url
-      llmSettings.value.has_api_key = response.has_api_key
+      const base = response.base
+      llmSettings.value.enabled = base?.enabled ?? response.enabled
+      llmSettings.value.model = base?.stored?.model ?? response.model ?? ''
+      llmSettings.value.base_url = base?.stored?.base_url ?? response.base_url ?? ''
+      llmSettings.value.has_api_key = base?.has_api_key ?? response.has_api_key ?? false
       llmSettings.value.api_key = ''
+      llmEnv.value = response.env ?? emptyLlmEffective()
+      const features = response.features
+      llmFeatures.value = {
+        page_agent: { ...emptyLlmFeature(), ...(features?.page_agent ?? {}) },
+        release_note_summary: {
+          ...emptyLlmFeature(),
+          ...(features?.release_note_summary ?? {}),
+        },
+      }
+      llmFeatureApiKeyInputs.value = { page_agent: '', release_note_summary: '' }
     } catch (error) {
       console.error('Failed to load LLM settings:', error)
       ElMessage.error(t('admin.systemSettings.loadFailed'))
@@ -193,20 +237,24 @@ export function createSystemSettings() {
     }
   }
 
-  const handleLlmSave = async () => {
+  interface LlmBasePatch {
+    enabled?: boolean
+    model?: string
+    base_url?: string
+    api_key?: string
+  }
+
+  function notifyLlmConfigChanged() {
+    window.dispatchEvent(new CustomEvent('pageagent-config-changed'))
+    window.dispatchEvent(new CustomEvent('llm-config-changed'))
+  }
+
+  const handleLlmBaseSave = async (patch: LlmBasePatch) => {
     llmSaving.value = true
     try {
-      const data: Record<string, any> = {
-        enabled: llmSettings.value.enabled,
-        model: llmSettings.value.model,
-        base_url: llmSettings.value.base_url,
-      }
-      if (llmSettings.value.api_key) {
-        data.api_key = llmSettings.value.api_key
-      }
-      await rbacApi.updateLlmConfig(data)
+      await rbacApi.updateLlmConfig(patch)
       await loadLlmSettings()
-      window.dispatchEvent(new CustomEvent('pageagent-config-changed'))
+      notifyLlmConfigChanged()
       ElMessage.success(t('admin.systemSettings.saveSuccess'))
     } catch (error: any) {
       console.error('Failed to save LLM settings:', error)
@@ -215,6 +263,32 @@ export function createSystemSettings() {
     } finally {
       llmSaving.value = false
     }
+  }
+
+  const handleLlmFeatureSave = async (feature: LlmFeatureKey, patch: LlmFeatureUpdate) => {
+    llmSaving.value = true
+    try {
+      await rbacApi.updateLlmConfig({ features: { [feature]: patch } })
+      await loadLlmSettings()
+      notifyLlmConfigChanged()
+      ElMessage.success(t('admin.systemSettings.saveSuccess'))
+    } catch (error: any) {
+      console.error('Failed to save LLM feature settings:', error)
+      ElMessage.error(error.response?.data?.detail || t('admin.systemSettings.saveFailed'))
+      await loadLlmSettings()
+    } finally {
+      llmSaving.value = false
+    }
+  }
+
+  const handleLlmFeatureApiKeyBlur = async (feature: LlmFeatureKey) => {
+    const apiKey = llmFeatureApiKeyInputs.value[feature]
+    if (!apiKey) return
+    await handleLlmFeatureSave(feature, { api_key: apiKey, api_key_override: true })
+  }
+
+  const clearLlmFeatureApiKey = async (feature: LlmFeatureKey) => {
+    await handleLlmFeatureSave(feature, { api_key: '', api_key_override: true })
   }
 
   function normalizeBanner(banner: BannerItem): BannerItem {
@@ -469,6 +543,9 @@ export function createSystemSettings() {
     settings,
     saving,
     llmSettings,
+    llmEnv,
+    llmFeatures,
+    llmFeatureApiKeyInputs,
     llmSaving,
     banners,
     bannerSaving,
@@ -499,7 +576,10 @@ export function createSystemSettings() {
     loadSettings,
     loadLlmSettings,
     handleRegistrationToggle,
-    handleLlmSave,
+    handleLlmBaseSave,
+    handleLlmFeatureSave,
+    handleLlmFeatureApiKeyBlur,
+    clearLlmFeatureApiKey,
     normalizeBanner,
     persistBanners,
     loadBannerSettings,

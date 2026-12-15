@@ -1,5 +1,7 @@
 import request from '@/utils/request'
 
+export type LlmFeature = 'page_agent' | 'release_note_summary'
+
 export interface LlmConfig {
   enabled: boolean
   model: string
@@ -7,8 +9,8 @@ export interface LlmConfig {
 }
 
 export const llmApi = {
-  /** Fetch LLM configuration from backend (apiKey excluded) */
-  getConfig(): Promise<LlmConfig> {
-    return request.get('/llm/config')
+  /** Fetch one feature's effective LLM configuration (apiKey excluded) */
+  getConfig(feature: LlmFeature = 'page_agent'): Promise<LlmConfig> {
+    return request.get('/llm/config', { params: { feature } })
   },
 }

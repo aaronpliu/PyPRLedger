@@ -13,7 +13,7 @@ from starlette.responses import Response, StreamingResponse
 from src.core.database import get_db_session
 from src.core.permissions import get_current_user_with_token
 from src.models.auth_user import AuthUser
-from src.services.llm_service import load_llm_config, provider_timeout
+from src.services.llm_service import LlmFeature, load_llm_config, provider_timeout
 from src.utils.log import get_logger
 
 
@@ -22,30 +22,37 @@ logger = get_logger(__name__)
 router = APIRouter(prefix="/llm")
 
 
-async def _get_llm_config(db: AsyncSession) -> dict:
-    """Read LLM proxy configuration from system_settings, falling back to env vars.
+async def _get_llm_config(
+    db: AsyncSession, feature: LlmFeature = LlmFeature.PAGE_AGENT
+) -> dict:
+    """Read one feature's effective LLM configuration from settings and env.
 
     Args:
         db: Database session
+        feature: Feature whose effective configuration is requested
 
     Returns:
         Dict with enabled, model, base_url, api_key keys
     """
-    return (await load_llm_config(db)).as_dict(include_key=True)
+    return (await load_llm_config(db, feature)).as_dict(include_key=True)
 
 
 @router.get(
     "/config",
     response_model=dict,
     summary="Get LLM proxy configuration",
-    description="Returns LLM configuration for the frontend (without the API key). Requires authentication.",
+    description=(
+        "Returns the effective LLM configuration for one feature (without the API key). "
+        "Requires authentication."
+    ),
 )
 async def get_llm_config(
     db: Annotated[AsyncSession, Depends(get_db_session)],
     current_user: Annotated[AuthUser, Depends(get_current_user_with_token)],
+    feature: LlmFeature = LlmFeature.PAGE_AGENT,
 ) -> dict:
-    """Return LLM config for frontend initialization (api_key excluded)."""
-    config = await _get_llm_config(db)
+    """Return one feature's LLM config for frontend initialization (api_key excluded)."""
+    config = await _get_llm_config(db, feature)
     return {
         "enabled": config["enabled"],
         "model": config["model"],
@@ -72,9 +79,9 @@ async def llm_proxy(
     Authentication is mandatory: without it this endpoint would be an open proxy
     that spends the configured provider quota for anyone who can reach it.
     """
-    config = await _get_llm_config(db)
+    config = await _get_llm_config(db, LlmFeature.PAGE_AGENT)
 
-    if not config["enabled"] or not config["base_url"] or not config["api_key"]:
+    if not config["enabled"] or not config["base_url"]:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="LLM proxy is not configured or disabled",
@@ -88,9 +95,10 @@ async def llm_proxy(
 
     # Forward headers (excluding host and content-length which httpx handles)
     headers = {
-        "Authorization": f"Bearer {config['api_key']}",
         "Content-Type": request.headers.get("Content-Type", "application/json"),
     }
+    if config["api_key"]:
+        headers["Authorization"] = f"Bearer {config['api_key']}"
 
     # Check if the request expects streaming
     is_stream = False

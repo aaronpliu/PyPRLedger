@@ -19,6 +19,7 @@ from src.core.database import get_db_session
 from src.core.permissions import get_current_user_with_token
 from src.models.auth_user import AuthUser
 from src.models.role import Role
+from src.models.system_setting import SystemSetting
 from src.schemas.notification import (
     NOTIFICATION_PREFERENCE_SETTING_KEY,
     NOTIFICATION_PREFERENCE_TYPES,
@@ -54,6 +55,14 @@ from src.services.confluence.targets import (
 )
 from src.services.email import delivery as email_delivery
 from src.services.email import payload as email_payload
+from src.services.llm_service import (
+    LLM_FEATURES,
+    LlmFeature,
+    env_llm_config,
+    read_llm_setting_values,
+    resolve_base_llm_config,
+    resolve_llm_config,
+)
 from src.services.project_registry_service import ProjectRegistryService
 from src.services.rbac_service import RBACService
 
@@ -1209,29 +1218,89 @@ async def reset_email_delivery_settings(
 # ============================================================================
 
 
+def _optional_bool(value: str | None) -> bool | None:
+    if value is None or value.strip() == "":
+        return None
+    return value.strip().lower() == "true"
+
+
+def _feature_settings_payload(
+    stored: dict[str, str], feature: LlmFeature
+) -> dict:
+    prefix = f"llm_{feature.value}"
+    effective = resolve_llm_config(stored, feature)
+    raw_use_base = stored.get(f"{prefix}_use_base")
+    use_base = (
+        True
+        if raw_use_base is None or raw_use_base.strip() == ""
+        else raw_use_base.strip().lower() == "true"
+    )
+    raw_override = stored.get(f"{prefix}_api_key_override")
+    api_key_override = raw_override is not None and raw_override.strip().lower() == "true"
+    return {
+        "enabled": _optional_bool(stored.get(f"{prefix}_enabled")),
+        "use_base": use_base,
+        "model": stored.get(f"{prefix}_model", "") or "",
+        "base_url": stored.get(f"{prefix}_base_url", "") or "",
+        "has_api_key": bool(stored.get(f"{prefix}_api_key")),
+        "api_key_override": api_key_override,
+        "effective": {
+            "enabled": effective.enabled,
+            "model": effective.model,
+            "base_url": effective.base_url,
+            "has_api_key": bool(effective.api_key),
+        },
+    }
+
+
 @router.get(
     "/settings/llm",
     response_model=dict,
-    summary="Get LLM proxy settings",
-    description="Returns LLM proxy configuration (without API key). Requires manage settings permission.",
+    summary="Get LLM settings",
+    description=(
+        "Returns the base LLM configuration and each feature's effective configuration "
+        "(without API keys). Requires manage settings permission."
+    ),
 )
 async def get_llm_settings(
     rbac_service: Annotated[RBACService, Depends(get_rbac_service)],
     current_user: Annotated[AuthUser, Depends(get_current_user_with_token)],
 ) -> dict:
-    """Get LLM proxy settings (api_key excluded from response)"""
+    """Get base and per-feature LLM settings (API keys excluded)."""
     await rbac_service.require_permission(current_user.id, "manage", "settings")
 
     try:
-        enabled = await rbac_service.get_setting("llm_enabled", default_value="false")
-        model = await rbac_service.get_setting("llm_model", default_value="")
-        base_url = await rbac_service.get_setting("llm_base_url", default_value="")
-        api_key = await rbac_service.get_setting("llm_api_key", default_value="")
+        stored = await read_llm_setting_values(rbac_service.db)
+        env = env_llm_config()
+        base_effective = resolve_base_llm_config(stored)
+        base = {
+            "enabled": base_effective.enabled,
+            "model": base_effective.model,
+            "base_url": base_effective.base_url,
+            "has_api_key": bool(base_effective.api_key),
+            "stored": {
+                "enabled": _optional_bool(stored.get("llm_enabled")),
+                "model": stored.get("llm_model", "") or "",
+                "base_url": stored.get("llm_base_url", "") or "",
+                "has_api_key": bool(stored.get("llm_api_key")),
+            },
+        }
         return {
-            "enabled": enabled.lower() == "true",
-            "model": model,
-            "base_url": base_url,
-            "has_api_key": bool(api_key),
+            "enabled": base["enabled"],
+            "model": base["model"],
+            "base_url": base["base_url"],
+            "has_api_key": base["has_api_key"],
+            "base": base,
+            "env": {
+                "enabled": env.enabled,
+                "model": env.model,
+                "base_url": env.base_url,
+                "has_api_key": bool(env.api_key),
+            },
+            "features": {
+                feature.value: _feature_settings_payload(stored, feature)
+                for feature in LLM_FEATURES
+            },
         }
     except Exception as e:
         logger.error(f"Failed to get LLM settings: {e}")
@@ -1241,56 +1310,155 @@ async def get_llm_settings(
         ) from e
 
 
+async def _set_llm_setting(
+    rbac_service: RBACService,
+    setting_key: str,
+    setting_value: str,
+    updated_by: int,
+    description: str,
+) -> None:
+    existing = await rbac_service.db.execute(
+        select(SystemSetting).where(SystemSetting.setting_key == setting_key)
+    )
+    if existing.scalar_one_or_none() is None:
+        await rbac_service.get_setting(setting_key, default_value="")
+    await rbac_service.update_setting(
+        setting_key=setting_key,
+        setting_value=setting_value,
+        updated_by=updated_by,
+        description=description,
+    )
+
+
 @router.put(
     "/settings/llm",
     response_model=dict,
-    summary="Update LLM proxy settings",
-    description="Update LLM proxy configuration (model, base_url, api_key). Requires manage settings permission.",
+    summary="Update LLM settings",
+    description=(
+        "Update the base LLM configuration and/or per-feature overrides. "
+        "Requires manage settings permission."
+    ),
 )
 async def update_llm_settings(
     setting_data: dict,
     current_user: Annotated[AuthUser, Depends(get_current_user_with_token)],
     rbac_service: Annotated[RBACService, Depends(get_rbac_service)],
 ) -> dict:
-    """Update LLM proxy settings"""
+    """Update base LLM settings and per-feature overrides."""
     await rbac_service.require_permission(current_user.id, "manage", "settings")
 
     try:
-        # Update each setting individually
         if "enabled" in setting_data:
-            value_str = str(setting_data["enabled"]).lower()
-            await rbac_service.update_setting(
-                setting_key="llm_enabled",
-                setting_value=value_str,
-                updated_by=current_user.id,
-                description="Enable or disable LLM proxy for PageAgent",
+            await _set_llm_setting(
+                rbac_service,
+                "llm_enabled",
+                str(bool(setting_data["enabled"])).lower(),
+                current_user.id,
+                "Default LLM enabled state inherited by features",
             )
-
         if "model" in setting_data:
-            await rbac_service.update_setting(
-                setting_key="llm_model",
-                setting_value=setting_data["model"],
-                updated_by=current_user.id,
-                description="Default LLM model for PageAgent",
+            await _set_llm_setting(
+                rbac_service,
+                "llm_model",
+                str(setting_data["model"] or ""),
+                current_user.id,
+                "Default LLM model",
             )
-
         if "base_url" in setting_data:
-            await rbac_service.update_setting(
-                setting_key="llm_base_url",
-                setting_value=setting_data["base_url"],
-                updated_by=current_user.id,
-                description="Base URL for LLM provider API",
+            await _set_llm_setting(
+                rbac_service,
+                "llm_base_url",
+                str(setting_data["base_url"] or ""),
+                current_user.id,
+                "Default LLM base URL",
+            )
+        if "api_key" in setting_data:
+            await _set_llm_setting(
+                rbac_service,
+                "llm_api_key",
+                str(setting_data["api_key"] or ""),
+                current_user.id,
+                "Default LLM API key (server-side only)",
             )
 
-        if "api_key" in setting_data and setting_data["api_key"]:
-            await rbac_service.update_setting(
-                setting_key="llm_api_key",
-                setting_value=setting_data["api_key"],
-                updated_by=current_user.id,
-                description="API key for LLM provider (server-side only)",
-            )
+        features = setting_data.get("features")
+        if features is not None:
+            if not isinstance(features, dict):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="features must be an object",
+                )
+            for feature_name, payload in features.items():
+                try:
+                    feature = LlmFeature(feature_name)
+                except ValueError as exc:
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail=f"Unknown LLM feature: {feature_name}",
+                    ) from exc
+                if not isinstance(payload, dict):
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail=f"Feature settings for {feature_name} must be an object",
+                    )
+                prefix = f"llm_{feature.value}"
+                label = feature.value
+                if "enabled" in payload:
+                    raw_enabled = payload["enabled"]
+                    enabled_value = (
+                        "" if raw_enabled is None else str(bool(raw_enabled)).lower()
+                    )
+                    await _set_llm_setting(
+                        rbac_service,
+                        f"{prefix}_enabled",
+                        enabled_value,
+                        current_user.id,
+                        f"{label} LLM enabled override",
+                    )
+                if "use_base" in payload:
+                    await _set_llm_setting(
+                        rbac_service,
+                        f"{prefix}_use_base",
+                        str(bool(payload["use_base"])).lower(),
+                        current_user.id,
+                        f"{label} inherit base LLM",
+                    )
+                if "model" in payload:
+                    await _set_llm_setting(
+                        rbac_service,
+                        f"{prefix}_model",
+                        str(payload["model"] or ""),
+                        current_user.id,
+                        f"{label} LLM model override",
+                    )
+                if "base_url" in payload:
+                    await _set_llm_setting(
+                        rbac_service,
+                        f"{prefix}_base_url",
+                        str(payload["base_url"] or ""),
+                        current_user.id,
+                        f"{label} LLM base URL override",
+                    )
+                if "api_key" in payload:
+                    await _set_llm_setting(
+                        rbac_service,
+                        f"{prefix}_api_key",
+                        str(payload["api_key"] or ""),
+                        current_user.id,
+                        f"{label} LLM API key override",
+                    )
+                if "api_key_override" in payload:
+                    await _set_llm_setting(
+                        rbac_service,
+                        f"{prefix}_api_key_override",
+                        str(bool(payload["api_key_override"])).lower(),
+                        current_user.id,
+                        f"{label} LLM API key override switch",
+                    )
 
         return {"message": "LLM settings updated successfully"}
+    except HTTPException:
+        raise
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

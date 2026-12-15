@@ -73,6 +73,63 @@ export interface EmailDeliverySettings {
   is_custom: boolean
 }
 
+export type LlmFeatureKey = 'page_agent' | 'release_note_summary'
+
+export interface LlmEffectiveConfig {
+  enabled: boolean
+  model: string
+  base_url: string
+  has_api_key: boolean
+}
+
+export interface LlmBaseStoredConfig {
+  enabled: boolean | null
+  model: string
+  base_url: string
+  has_api_key: boolean
+}
+
+export interface LlmBaseConfig extends LlmEffectiveConfig {
+  stored: LlmBaseStoredConfig
+}
+
+export interface LlmFeatureConfig {
+  enabled: boolean | null
+  use_base: boolean
+  model: string
+  base_url: string
+  has_api_key: boolean
+  api_key_override: boolean
+  effective: LlmEffectiveConfig
+}
+
+export interface LlmSettingsResponse {
+  enabled: boolean
+  model: string
+  base_url: string
+  has_api_key: boolean
+  base: LlmBaseConfig
+  env: LlmEffectiveConfig
+  features: Record<LlmFeatureKey, LlmFeatureConfig>
+}
+
+export interface LlmFeatureUpdate {
+  enabled?: boolean | null
+  use_base?: boolean
+  model?: string
+  base_url?: string
+  api_key?: string
+  api_key_override?: boolean
+}
+
+export interface LlmSettingsUpdate {
+  enabled?: boolean
+  model?: string
+  base_url?: string
+  api_key?: string
+  features?: Partial<Record<LlmFeatureKey, LlmFeatureUpdate>>
+}
+
 // RBAC API
 export const rbacApi = {
   // Get all roles
@@ -191,23 +248,13 @@ export const rbacApi = {
 
   // ===== LLM Settings APIs =====
 
-  /** Get LLM proxy settings (apiKey excluded from response) */
-  getLlmConfig(): Promise<{
-    enabled: boolean
-    model: string
-    base_url: string
-    has_api_key: boolean
-  }> {
+  /** Get base and per-feature LLM settings (api keys excluded from response) */
+  getLlmConfig(): Promise<LlmSettingsResponse> {
     return request.get('/rbac/settings/llm')
   },
 
-  /** Update LLM proxy settings */
-  updateLlmConfig(data: {
-    enabled?: boolean
-    model?: string
-    base_url?: string
-    api_key?: string
-  }): Promise<{ message: string }> {
+  /** Update base LLM settings and/or per-feature overrides */
+  updateLlmConfig(data: LlmSettingsUpdate): Promise<{ message: string }> {
     return request.put('/rbac/settings/llm', data)
   },
 
