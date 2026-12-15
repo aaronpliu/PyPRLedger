@@ -17,8 +17,10 @@
           @click="selectSection(section.key)"
         >
           <span class="settings-nav-item__label">
-            <el-icon><component :is="section.icon" /></el-icon>
-            {{ section.label }}
+            <span class="settings-nav-item__icon">
+              <el-icon><component :is="section.icon" /></el-icon>
+            </span>
+            <span class="settings-nav-item__text">{{ section.label }}</span>
           </span>
           <span class="settings-nav-item__meta">
             <el-tag
@@ -238,7 +240,7 @@ onMounted(async () => {
 .settings-layout {
   display: flex;
   align-items: flex-start;
-  gap: 20px;
+  gap: 24px;
 }
 
 .settings-nav {
@@ -246,26 +248,47 @@ onMounted(async () => {
   top: 20px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  flex: 0 0 220px;
-  width: 220px;
+  gap: 2px;
+  flex: 0 0 232px;
+  width: 232px;
+  padding: 8px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
+  background: var(--el-bg-color);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
 .settings-nav-item {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
-  padding: 10px 12px;
-  border: 1px solid transparent;
+  min-height: 44px;
+  padding: 0 10px;
+  border: none;
   border-radius: 8px;
   background: transparent;
   color: var(--el-text-color-regular);
   font-size: 14px;
+  line-height: 1.2;
   text-align: left;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.settings-nav-item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 3px;
+  height: 18px;
+  border-radius: 0 3px 3px 0;
+  background: var(--el-color-primary);
+  transform: translateY(-50%) scaleY(0);
+  transition: transform 0.15s ease;
 }
 
 .settings-nav-item:hover {
@@ -284,22 +307,63 @@ onMounted(async () => {
   font-weight: 600;
 }
 
+.settings-nav-item--active::before {
+  transform: translateY(-50%) scaleY(1);
+}
+
 .settings-nav-item__label {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
+}
+
+.settings-nav-item__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-secondary);
+  font-size: 15px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.settings-nav-item:hover .settings-nav-item__icon {
+  color: var(--el-text-color-primary);
+}
+
+.settings-nav-item--active .settings-nav-item__icon {
+  background: var(--el-color-primary-light-8);
+  color: var(--el-color-primary);
+}
+
+.settings-nav-item__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .settings-nav-item__meta {
   display: inline-flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 6px;
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
 }
 
 .settings-nav-item__meta .el-tag {
-  max-width: 110px;
+  max-width: 96px;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -310,6 +374,7 @@ onMounted(async () => {
   height: 8px;
   border-radius: 50%;
   background: var(--el-color-warning);
+  box-shadow: 0 0 0 3px var(--el-color-warning-light-9);
   flex-shrink: 0;
 }
 
@@ -321,19 +386,51 @@ onMounted(async () => {
 @media (max-width: 900px) {
   .settings-layout {
     flex-direction: column;
+    gap: 16px;
   }
 
   .settings-nav {
     position: static;
     flex-direction: row;
-    flex-wrap: wrap;
-    flex: none;
+    flex-wrap: nowrap;
+    gap: 6px;
     width: 100%;
+    flex: none;
+    padding: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .settings-nav::-webkit-scrollbar {
+    display: none;
   }
 
   .settings-nav-item {
     width: auto;
-    flex: 0 1 auto;
+    flex: 0 0 auto;
+    min-height: 36px;
+    padding: 0 10px;
+    gap: 6px;
+  }
+
+  .settings-nav-item::before {
+    display: none;
+  }
+
+  .settings-nav-item__label {
+    gap: 6px;
+  }
+
+  .settings-nav-item__icon {
+    flex: 0 0 22px;
+    width: 22px;
+    height: 22px;
+    font-size: 13px;
+  }
+
+  .settings-nav-item__meta .el-tag {
+    display: none;
   }
 }
 </style>
