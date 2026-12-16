@@ -173,7 +173,9 @@ async def test_endpoint_asks_the_database_with_a_lower_case_app_name(
 
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["app_name"] == MOCK_APP_NAME
+    # the reader sees the registered name, while the database was asked for "mylang"
+    assert body["app_name"] == "MyLang"
+    assert body["rows"][0]["name"] == "MyLang"
     assert all(release["has_record"] for release in body["releases"])
 
 

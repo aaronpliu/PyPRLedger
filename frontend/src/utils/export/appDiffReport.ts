@@ -113,7 +113,8 @@ function versionCell(value: string | null): string {
 }
 
 /** The whole matrix: every row across every selected release, in one table. */
-function matrixSection(result: AppVersionDiffResponse): string {
+function matrixSection(result: AppVersionDiffResponse, context: AppDiffReportContext): string {
+  const appName = context.app_name || result.app_name
   const head = result.releases
     .map((release) => {
       const when = release.released_at
@@ -131,7 +132,8 @@ function matrixSection(result: AppVersionDiffResponse): string {
         .map((version) => `<td class="matrix">${versionCell(version)}</td>`)
         .join('')
       const selfClass = row.kind === 'application' ? ' self' : ''
-      return `<tr><td class="pkg${selfClass}">${escapeHtml(row.name)}</td>${cells}</tr>`
+      const label = row.kind === 'application' && appName ? appName : row.name
+      return `<tr><td class="pkg${selfClass}">${escapeHtml(label)}</td>${cells}</tr>`
     })
     .join('')
 
@@ -148,9 +150,10 @@ function matrixSection(result: AppVersionDiffResponse): string {
 function intervalCodeSection(
   interval: AppVersionDiffInterval,
   context: AppDiffReportContext,
+  appName: string,
 ): string {
   if (!interval.code) return ''
-  return `<h3>${escapeHtml(t('appDiff.application'))}</h3>
+  return `<h3>${escapeHtml(appName)}</h3>
   ${codeStatus(interval.code)}
   ${
     interval.code.missing_commits.length
@@ -240,6 +243,7 @@ function intervalSection(
   interval: AppVersionDiffInterval,
   index: number,
   context: AppDiffReportContext,
+  appName: string,
 ): string {
   const summary = interval.summary ?? {}
   const heading = `${index + 2}. ${interval.source_ref} → ${interval.target_ref}`
@@ -262,7 +266,7 @@ function intervalSection(
   ${packageOverviewTable(interval)}
 
   <h3>${escapeHtml(t('appDiff.report_commit_detail'))}</h3>
-  ${intervalCodeSection(interval, context)}
+  ${intervalCodeSection(interval, context, appName)}
   ${interval.packages.map((pkg) => packageCommitSection(pkg, context)).join('\n')}
 </section>`
 }
@@ -280,13 +284,19 @@ export function buildAppDiffReportHtml(input: AppDiffReportInput): string {
     })
     .join(', ')
 
+  const appName = context.app_name || result.app_name
+  const refs = result.releases.map((release) => release.ref).join(' -> ')
+  const title = refs ? `${t('appDiff.title')} - ${refs}` : t('appDiff.title')
+
   const sections = [
-    matrixSection(result),
-    ...result.intervals.map((interval, index) => intervalSection(interval, index, context)),
+    matrixSection(result, context),
+    ...result.intervals.map((interval, index) =>
+      intervalSection(interval, index, context, appName),
+    ),
   ].join('\n')
 
   const meta = metaTable([
-    metaRow(t('appDiff.application'), context.app_name || result.app_name),
+    metaRow(t('appDiff.application'), appName),
     metaRow(t('releaseDiff.project_key'), context.project_key),
     metaRow(t('releaseDiff.repository_slug'), context.repository_slug),
     metaRow(t('releaseDiff.git_provider'), context.git_provider || result.git_provider),
@@ -299,14 +309,14 @@ export function buildAppDiffReportHtml(input: AppDiffReportInput): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(t('appDiff.title'))} - ${escapeHtml(result.app_name || context.repository_slug)}</title>
+<title>${escapeHtml(title)}</title>
 <style>${buildReportStyle()}${APP_DIFF_STYLE_OVERRIDES}</style>
 </head>
 <body>
 <div class="report">
-  <h1>${escapeHtml(t('appDiff.title'))}</h1>
+  <h1>${escapeHtml(title)}</h1>
   <p class="subtitle">${escapeHtml(
-    t('appDiff.subtitle', { app: result.app_name, count: result.releases.length }),
+    t('appDiff.subtitle', { app: appName, count: result.releases.length }),
   )}</p>
   ${meta}
   ${sections}

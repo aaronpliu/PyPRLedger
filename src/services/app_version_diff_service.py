@@ -316,17 +316,21 @@ class AppVersionDiffService:
         request: AppVersionDiffRequest,
         app_name: str,
         resolve_dependency_repository: DependencyRepositoryResolver | None = None,
+        display_app_name: str | None = None,
     ) -> AppVersionDiffResponse:
         """Compare the requested releases of one application.
 
         Args:
             request: The repository coordinates, the releases and the refresh flag
-            app_name: The application the repository resolved to
+            app_name: The application the repository resolved to in the dependency
+                database, used to read its release records
             resolve_dependency_repository: Where a package a release moved lives.
                 The dependency record names packages and versions, never their
                 repositories, so this is what lets a moved package be compared in
                 the repository it lives in; without it, packages are reported as
                 not compared rather than quietly dropped
+            display_app_name: The registered application name shown to readers; it
+                falls back to the dependency database name when absent
 
         Returns:
             The releases in the order they were chosen, the version matrix, and one
@@ -335,7 +339,8 @@ class AppVersionDiffService:
         """
         provider_name = resolve_provider_name(request.git_provider)
         budget = self._package_budget(request)
-        cache_key = self._cache_key(request, app_name, provider_name, budget)
+        shown_name = display_app_name or app_name
+        cache_key = self._cache_key(request, app_name, provider_name, budget, shown_name)
 
         if not request.refresh:
             cached = await self._read_cache(cache_key)
@@ -347,7 +352,7 @@ class AppVersionDiffService:
         reads = await self._read_releases(request, app_name, provider_name)
         release_entries = await self._ordered_releases(request, reads, provider_name)
 
-        rows = self._build_matrix(release_entries, app_name)
+        rows = self._build_matrix(release_entries, shown_name)
         intervals = self._compare_intervals(release_entries, rows)
         compared_packages = 0
         if request.include_code:
@@ -361,7 +366,7 @@ class AppVersionDiffService:
             )
         response = self._build_response(
             request=request,
-            app_name=app_name,
+            app_name=shown_name,
             provider_name=provider_name,
             releases=release_entries,
             rows=rows,
@@ -375,7 +380,8 @@ class AppVersionDiffService:
         logger.info(
             "Application releases compared",
             extra={
-                "app_name": app_name,
+                "app_name": shown_name,
+                "dependency_app_name": app_name,
                 "project_key": request.project_key,
                 "repository_slug": request.repository_slug,
                 "releases": [entry["ref"] for entry in release_entries],
@@ -1049,6 +1055,7 @@ class AppVersionDiffService:
         app_name: str,
         provider_name: str,
         budget: PackageBudget,
+        display_app_name: str,
     ) -> str:
         """Keyed by the releases in the order they were chosen.
 
@@ -1062,6 +1069,7 @@ class AppVersionDiffService:
         """
         parts = [
             app_name,
+            display_app_name,
             request.project_key,
             request.repository_slug,
             provider_name,

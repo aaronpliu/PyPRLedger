@@ -244,7 +244,8 @@ def _matrix_section(result: AppVersionDiffResponse) -> str:
             f'<td class="matrix">{_e(version) if version else "-"}</td>' for version in row.versions
         )
         self_class = " self" if row.kind == "application" else ""
-        rows.append(f'<tr><td class="pkg{self_class}">{_e(row.name)}</td>{cells}</tr>')
+        label = result.app_name if row.kind == "application" and result.app_name else row.name
+        rows.append(f'<tr><td class="pkg{self_class}">{_e(label)}</td>{cells}</tr>')
 
     return (
         '<section class="report-section">'
@@ -305,6 +306,7 @@ def _interval_section(
     interval: AppVersionDiffInterval,
     index: int,
     tz_name: str | None = None,
+    app_name: str | None = None,
 ) -> str:
     summary = interval.summary or {}
     heading = f"{index + 2}. {_e(interval.source_ref)} &rarr; {_e(interval.target_ref)}"
@@ -339,7 +341,7 @@ def _interval_section(
         + _package_overview(interval)
         + "<h3>Commit Details</h3>"
         + (
-            f"<h3>Application</h3>{_code_status(interval.code)}"
+            f"<h3>{_e(app_name or 'Application')}</h3>{_code_status(interval.code)}"
             f"{_code_commits(interval.code, tz_name=tz_name)}"
             if interval.code
             else ""
@@ -361,7 +363,12 @@ def render_app_diff_report(
     sections = [
         _matrix_section(result),
         *[
-            _interval_section(interval, index, tz_name=resolved_tz)
+            _interval_section(
+                interval,
+                index,
+                tz_name=resolved_tz,
+                app_name=result.app_name,
+            )
             for index, interval in enumerate(result.intervals)
         ],
     ]
@@ -377,7 +384,11 @@ def render_app_diff_report(
         ]
     )
 
-    title = f"App Diff - {result.app_name or result.repository_slug}"
+    title = (
+        f"App Diff - {' -> '.join(release.ref for release in result.releases)}"
+        if result.releases
+        else "App Diff"
+    )
     body = "\n".join(sections)
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -389,7 +400,7 @@ def render_app_diff_report(
 </head>
 <body>
 <div class="report">
-  <h1>App Diff</h1>
+  <h1>{_e(title)}</h1>
   <p class="subtitle">{_e(result.project_key)} / {_e(result.repository_slug)} &middot; {_e(result.app_name)}</p>
   {meta}
   {body}

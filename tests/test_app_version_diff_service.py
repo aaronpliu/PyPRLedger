@@ -245,6 +245,30 @@ async def test_every_declared_package_gets_a_row():
     assert versions["c"] == [None, "0.1.0"]
 
 
+async def test_the_response_shows_the_registered_name_while_reading_the_dependency_name():
+    service, cache, _ = build_service(
+        {
+            (APP, "1.0.0"): record("1.0.0", "2026-09-01", {"packageA": "1.0.0"}),
+            (APP, "1.1.0"): record("1.1.0", "2026-10-01", {"packageA": "1.0.0"}),
+        }
+    )
+
+    result = await service.compare(
+        request("1.0.0", "1.1.0"), app_name=APP, display_app_name="MyLang"
+    )
+
+    assert result.app_name == "MyLang"
+    assert result.rows[0].name == "MyLang"
+    assert result.rows[0].versions == ["1.0.0", "1.1.0"]
+
+    renamed = await service.compare(
+        request("1.0.0", "1.1.0"), app_name=APP, display_app_name="Renamed App"
+    )
+    assert renamed.app_name == "Renamed App"
+    assert renamed.rows[0].name == "Renamed App"
+    assert cache.writes == 2
+
+
 async def test_the_application_is_the_first_row_and_carries_its_own_version():
     service, _, _ = build_service(
         {

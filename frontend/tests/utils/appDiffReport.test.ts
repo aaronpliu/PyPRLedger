@@ -116,6 +116,10 @@ describe('appDiffReport', () => {
 
     // the matrix carries every row and every release
     expect(html).toContain('Ledger App')
+    expect(html).toContain('<title>App Diff - v1.0.0 -&gt; v1.1.0</title>')
+    expect(html).toContain('<h1>App Diff - v1.0.0 -&gt; v1.1.0</h1>')
+    expect(html).toContain('<td class="pkg self">Ledger App</td>')
+    expect(html).not.toContain('<td class="pkg self">ledger-app</td>')
     expect(html).toContain('v1.0.0')
     expect(html).toContain('v1.1.0')
     expect(html).toContain('>pylang<')
@@ -124,6 +128,8 @@ describe('appDiffReport', () => {
     expect(html).toContain('v1.0.0 → v1.1.0')
 
     // the application's added commits appear with their provider links
+    expect(html).toContain('<h3>Ledger App</h3>')
+    expect(html).not.toContain('<h3>app</h3>')
     expect(html).toContain('abcdef1')
     expect(html).toContain('https://git.example.com/commits/abcdef1')
 
@@ -186,7 +192,10 @@ describe('appDiffReport', () => {
       })),
     }
 
-    const html = buildAppDiffReportHtml({ result: hostile, context })
+    const html = buildAppDiffReportHtml({
+      result: hostile,
+      context: { ...context, app_name: hostile.app_name },
+    })
     expect(html).not.toContain('<script>alert')
     expect(html).not.toContain('<img src=x')
     expect(html).toContain('&lt;script&gt;')
