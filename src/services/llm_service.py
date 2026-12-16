@@ -9,8 +9,9 @@ API key is only ever held here, so it never reaches a client.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Any
 
 import httpx
@@ -69,7 +70,41 @@ MAX_ERROR_CHARS = 300
 
 # Settings keys that override the environment defaults, in the order they are
 # applied by the admin UI.
-SETTING_KEYS: tuple[str, ...] = ("llm_enabled", "llm_model", "llm_base_url", "llm_api_key")
+BASE_SETTING_KEYS: tuple[str, ...] = (
+    "llm_enabled",
+    "llm_model",
+    "llm_base_url",
+    "llm_api_key",
+)
+
+
+class LlmFeature(StrEnum):
+    """Features that call an LLM, each with its own overrides."""
+
+    PAGE_AGENT = "page_agent"
+    RELEASE_NOTE_SUMMARY = "release_note_summary"
+
+
+LLM_FEATURES: tuple[LlmFeature, ...] = tuple(LlmFeature)
+
+
+def feature_setting_keys(feature: LlmFeature) -> tuple[str, ...]:
+    prefix = f"llm_{feature.value}"
+    return (
+        f"{prefix}_enabled",
+        f"{prefix}_use_base",
+        f"{prefix}_model",
+        f"{prefix}_base_url",
+        f"{prefix}_api_key",
+        f"{prefix}_api_key_override",
+    )
+
+
+def all_setting_keys() -> tuple[str, ...]:
+    keys = list(BASE_SETTING_KEYS)
+    for feature in LLM_FEATURES:
+        keys.extend(feature_setting_keys(feature))
+    return tuple(keys)
 
 
 def redact(text: str, secret: str) -> str:
@@ -132,42 +167,93 @@ class LlmConfig:
         return payload
 
 
-async def load_llm_config(db: AsyncSession) -> LlmConfig:
-    """Read the LLM configuration, database settings taking precedence over env vars.
+def env_llm_config() -> LlmConfig:
+    """The deployment's environment fallback for every feature."""
+    return LlmConfig(
+        enabled=settings.LLM_PROXY_ENABLED,
+        model=settings.LLM_DEFAULT_MODEL,
+        base_url=settings.LLM_DEFAULT_BASE_URL,
+        api_key=settings.LLM_DEFAULT_API_KEY,
+    )
+
+
+def resolve_base_llm_config(stored: Mapping[str, str]) -> LlmConfig:
+    """Resolve the base LLM from stored settings over the environment fallback."""
+    env = env_llm_config()
+    enabled = env.enabled
+    raw_enabled = stored.get("llm_enabled")
+    if raw_enabled is not None and raw_enabled.strip() != "":
+        enabled = raw_enabled.strip().lower() == "true"
+    return LlmConfig(
+        enabled=enabled,
+        model=stored.get("llm_model") or env.model,
+        base_url=stored.get("llm_base_url") or env.base_url,
+        api_key=stored.get("llm_api_key") or env.api_key,
+    )
+
+
+def resolve_llm_config(
+    stored: Mapping[str, str], feature: LlmFeature = LlmFeature.PAGE_AGENT
+) -> LlmConfig:
+    """Resolve one feature's config: feature override -> base LLM -> environment."""
+    base = resolve_base_llm_config(stored)
+    prefix = f"llm_{LlmFeature(feature).value}"
+
+    enabled = base.enabled
+    raw_enabled = stored.get(f"{prefix}_enabled")
+    if raw_enabled is not None and raw_enabled.strip() != "":
+        enabled = raw_enabled.strip().lower() == "true"
+
+    raw_use_base = stored.get(f"{prefix}_use_base")
+    use_base = (
+        True
+        if raw_use_base is None or raw_use_base.strip() == ""
+        else raw_use_base.strip().lower() == "true"
+    )
+    if use_base:
+        return LlmConfig(
+            enabled=enabled,
+            model=base.model,
+            base_url=base.base_url,
+            api_key=base.api_key,
+        )
+
+    model = stored.get(f"{prefix}_model") or base.model
+    base_url = stored.get(f"{prefix}_base_url") or base.base_url
+    raw_override = stored.get(f"{prefix}_api_key_override")
+    api_key_override = raw_override is not None and raw_override.strip().lower() == "true"
+    api_key = (stored.get(f"{prefix}_api_key") or "") if api_key_override else base.api_key
+    return LlmConfig(enabled=enabled, model=model, base_url=base_url, api_key=api_key)
+
+
+async def read_llm_setting_values(db: AsyncSession) -> dict[str, str]:
+    """Read every LLM setting row without creating any missing ones."""
+    result = await db.execute(
+        select(SystemSetting).where(
+            SystemSetting.setting_key.in_(all_setting_keys()),
+            SystemSetting.is_active.is_(True),
+        )
+    )
+    return {row.setting_key: (row.setting_value or "") for row in result.scalars().all()}
+
+
+async def load_llm_config(
+    db: AsyncSession, feature: LlmFeature = LlmFeature.PAGE_AGENT
+) -> LlmConfig:
+    """Read one feature's LLM configuration, falling back to base then environment.
 
     A database that cannot be read leaves the environment defaults in place, which
     is what keeps a summarization request from failing the whole notes request.
     """
-    enabled = settings.LLM_PROXY_ENABLED
-    model = settings.LLM_DEFAULT_MODEL
-    base_url = settings.LLM_DEFAULT_BASE_URL
-    api_key = settings.LLM_DEFAULT_API_KEY
-
     try:
-        result = await db.execute(
-            select(SystemSetting).where(
-                SystemSetting.setting_key.in_(SETTING_KEYS),
-                SystemSetting.is_active.is_(True),
-            )
-        )
-        stored = {row.setting_key: (row.setting_value or "") for row in result.scalars().all()}
+        stored = await read_llm_setting_values(db)
     except Exception as e:  # noqa: BLE001 - a broken settings read must not raise
         logger.warning(
             "LLM settings could not be read - using the environment defaults",
             extra={"error": str(e)},
         )
-        return LlmConfig(enabled=enabled, model=model, base_url=base_url, api_key=api_key)
-
-    if "llm_enabled" in stored:
-        enabled = stored["llm_enabled"].strip().lower() == "true"
-    if stored.get("llm_model"):
-        model = stored["llm_model"]
-    if stored.get("llm_base_url"):
-        base_url = stored["llm_base_url"]
-    if stored.get("llm_api_key"):
-        api_key = stored["llm_api_key"]
-
-    return LlmConfig(enabled=enabled, model=model, base_url=base_url, api_key=api_key)
+        return env_llm_config()
+    return resolve_llm_config(stored, feature)
 
 
 class LlmService:
@@ -179,10 +265,13 @@ class LlmService:
 
     @classmethod
     async def from_db(
-        cls, db: AsyncSession, timeout: float = REQUEST_TIMEOUT_SECONDS
+        cls,
+        db: AsyncSession,
+        timeout: float = REQUEST_TIMEOUT_SECONDS,
+        feature: LlmFeature = LlmFeature.PAGE_AGENT,
     ) -> LlmService:
-        """Build the service from the configuration stored for this deployment."""
-        return cls(await load_llm_config(db), timeout=timeout)
+        """Build the service from the configuration stored for this feature."""
+        return cls(await load_llm_config(db, feature), timeout=timeout)
 
     @property
     def config(self) -> LlmConfig:

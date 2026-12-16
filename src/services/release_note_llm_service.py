@@ -31,6 +31,7 @@ from src.schemas.release_note import (
 )
 from src.services.llm_service import (
     REQUEST_TIMEOUT_SECONDS,
+    LlmFeature,
     LlmService,
     load_llm_config,
     redact,
@@ -270,10 +271,25 @@ class ReleaseNoteLlmService:
         if not entries:
             return SummaryOutcome()
 
-        config = await load_llm_config(self._db)
+        config = await load_llm_config(self._db, feature=LlmFeature.RELEASE_NOTE_SUMMARY)
         client = LlmService(config, timeout=self._timeout)
+
+        reason = config.unusable_reason
+        if reason is not None:
+            logger.warning(
+                "Release note summary skipped - the LLM cannot be called",
+                extra={
+                    "enabled": config.enabled,
+                    "base_url": config.base_url,
+                    "model": config.model,
+                    "reason": reason,
+                },
+            )
+            return SummaryOutcome(notice=SUMMARY_NOTICE_NOT_CONFIGURED, detail=reason)
+
         cache_key = self._cache_key(
             model=config.model,
+            base_url=config.base_url,
             language=language,
             project_key=project_key,
             repository_slug=repository_slug,
@@ -285,21 +301,6 @@ class ReleaseNoteLlmService:
         cached = await self._read_cache(cache_key)
         if cached is not None:
             return SummaryOutcome(summary=cached)
-
-        reason = config.unusable_reason
-        if reason is not None:
-            # Which piece of the configuration is missing, since a summary that is
-            # skipped looks the same as one that was never asked for
-            logger.warning(
-                "Release note summary skipped - the LLM cannot be called",
-                extra={
-                    "enabled": config.enabled,
-                    "base_url": config.base_url,
-                    "model": config.model,
-                    "reason": reason,
-                },
-            )
-            return SummaryOutcome(notice=SUMMARY_NOTICE_NOT_CONFIGURED, detail=reason)
 
         needs_section = commits_needing_a_section(entries)
         needs_ids = {str(commit.get("id")) for commit in needs_section}

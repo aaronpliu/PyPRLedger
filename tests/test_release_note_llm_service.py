@@ -25,7 +25,7 @@ from src.schemas.release_note import (
 )
 from src.services import llm_service as llm_module
 from src.services import release_note_llm_service as llm_notes_module
-from src.services.llm_service import LlmConfig
+from src.services.llm_service import LlmConfig, LlmFeature
 from src.services.release_note_llm_service import (
     NEEDS_SECTION_MARK,
     SYSTEM_PROMPT,
@@ -113,7 +113,7 @@ def install_llm(
         api_key="test-key",
     )
 
-    async def fake_load(_db: AsyncSession) -> LlmConfig:
+    async def fake_load(_db: AsyncSession, feature: Any = None) -> LlmConfig:
         return config
 
     monkeypatch.setattr(llm_notes_module, "load_llm_config", fake_load)
@@ -312,6 +312,67 @@ async def test_summarize_is_a_no_op_without_a_configured_llm(
 
     assert outcome.summary is None
     assert outcome.notice == SUMMARY_NOTICE_NOT_CONFIGURED
+
+
+class RecordingCache:
+    def __init__(self) -> None:
+        self.reads = 0
+
+    async def get_json(self, key: str) -> Any:
+        self.reads += 1
+        return {"summary": "cached", "sections": {}}
+
+    async def set_json(self, key: str, value: Any, expire: int | None = None) -> None:
+        pass
+
+
+async def test_summarize_uses_the_release_note_feature_and_skips_the_cache_when_disabled(
+    monkeypatch: pytest.MonkeyPatch, db_session: AsyncSession
+) -> None:
+    seen: list[Any] = []
+
+    async def fake_load(_db: AsyncSession, feature: Any = None) -> LlmConfig:
+        seen.append(feature)
+        return LlmConfig(
+            enabled=False,
+            model="test-model",
+            base_url="https://llm.local/v1",
+            api_key="test-key",
+        )
+
+    monkeypatch.setattr(llm_notes_module, "load_llm_config", fake_load)
+    cache = RecordingCache()
+    service = ReleaseNoteLlmService(db=db_session, cache=cache)
+
+    outcome = await service.summarize(
+        project_key="PROJ",
+        repository_slug="my-repo",
+        version="v1.1.0",
+        previous_version=None,
+        commits=[{"id": C1, "message": "wip"}],
+    )
+
+    assert seen == [LlmFeature.RELEASE_NOTE_SUMMARY]
+    assert outcome.summary is None
+    assert outcome.notice == SUMMARY_NOTICE_NOT_CONFIGURED
+    assert cache.reads == 0
+
+
+def test_cache_keys_distinguish_providers_with_the_same_model() -> None:
+    base = {
+        "model": "test-model",
+        "language": "en",
+        "project_key": "PROJ",
+        "repository_slug": "my-repo",
+        "version": "v1.1.0",
+        "previous_version": None,
+        "commits": [{"id": C1, "message": "wip"}],
+    }
+
+    first = ReleaseNoteLlmService._cache_key(base_url="https://one.local/v1", **base)
+    second = ReleaseNoteLlmService._cache_key(base_url="https://two.local/v1", **base)
+
+    assert first != second
 
 
 async def test_summarize_survives_a_provider_failure(

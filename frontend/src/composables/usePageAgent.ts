@@ -29,6 +29,9 @@ export function usePageAgent() {
   window.addEventListener('pageagent-config-changed', () => {
     refresh()
   })
+  window.addEventListener('llm-config-changed', () => {
+    refresh()
+  })
 
   async function init() {
     // Guard against re-init and concurrent init calls
@@ -36,8 +39,8 @@ export function usePageAgent() {
     initializing.value = true
 
     try {
-      // Fetch LLM config from backend (no apiKey exposed to frontend)
-      const config = await llmApi.getConfig()
+      // Fetch the PageAgent feature's effective LLM config (no apiKey exposed)
+      const config = await llmApi.getConfig('page_agent')
       if (!config.enabled) return
 
       // Initialize PageAgent with backend proxy baseURL
@@ -255,7 +258,7 @@ export function usePageAgent() {
   /** Re-check LLM config and sync agent state (enabled ↔ disabled) */
   async function refresh() {
     try {
-      const config = await llmApi.getConfig()
+      const config = await llmApi.getConfig('page_agent')
       if (!config.enabled && initialized.value) {
         destroy()
       } else if (config.enabled && !initialized.value) {

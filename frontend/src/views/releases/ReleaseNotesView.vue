@@ -2833,12 +2833,16 @@ function editNote(note: ReleaseNote) {
 
 async function loadLlmConfig() {
   try {
-    const config = await llmApi.getConfig()
+    const config = await llmApi.getConfig('release_note_summary')
     llmEnabled.value = Boolean(config.enabled)
   } catch {
     // an unconfigured LLM simply means the deterministic notes are the only option
     llmEnabled.value = false
   }
+}
+
+function handleLlmConfigChanged() {
+  void loadLlmConfig()
 }
 
 async function generateNotes() {
@@ -3286,6 +3290,7 @@ onMounted(() => {
   void loadConfluenceStatus()
   // Where the head of the list sits is only known once the card is on the page
   window.addEventListener('scroll', trackScroll, { passive: true })
+  window.addEventListener('llm-config-changed', handleLlmConfigChanged)
   trackScroll()
 })
 
@@ -3293,6 +3298,7 @@ onBeforeUnmount(() => {
   themeObserver?.disconnect()
   themeObserver = null
   window.removeEventListener('scroll', trackScroll)
+  window.removeEventListener('llm-config-changed', handleLlmConfigChanged)
 })
 </script>
 

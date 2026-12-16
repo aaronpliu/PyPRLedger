@@ -97,7 +97,15 @@ async def test_an_ordinary_setting_stays_readable(
 
 @pytest.mark.parametrize(
     "setting_key",
-    ["llm_api_key", "webhook_secret", "smtp_password", "github_token", "aws_credential"],
+    [
+        "llm_api_key",
+        "llm_page_agent_api_key",
+        "llm_release_note_summary_api_key",
+        "webhook_secret",
+        "smtp_password",
+        "github_token",
+        "aws_credential",
+    ],
 )
 def test_a_key_naming_a_credential_is_masked(setting_key: str) -> None:
     assert redact_setting_value(setting_key, "value") == REDACTED
