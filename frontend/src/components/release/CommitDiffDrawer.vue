@@ -1,7 +1,7 @@
 <template>
   <el-drawer
     :model-value="visible"
-    size="640px"
+    size="min(100vw, clamp(640px, 56vw, 900px))"
     :with-header="false"
     append-to-body
     @update:model-value="emit('update:visible', $event)"
