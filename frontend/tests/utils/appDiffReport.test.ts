@@ -139,6 +139,11 @@ describe('appDiffReport', () => {
     // the message body is escaped into the hover title, never rendered raw
     expect(html).toContain('title="Fix the parser bug')
     expect(html).not.toContain('<Long body')
+
+    // the status badge and its counts share one centred line, and the report
+    // follows the reader's light/dark preference
+    expect(html).toContain('.code-status .status { margin: 0; }')
+    expect(html).toContain('@media (prefers-color-scheme: dark)')
   })
 
   it('links a JIRA ticket key in a commit subject when the report carries settings', () => {

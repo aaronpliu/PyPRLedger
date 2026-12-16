@@ -7,7 +7,7 @@ import type {
 import i18n from '@/i18n'
 import { jiraTicketSegments, type JiraSettings } from '@/utils/jira'
 import { tExport as t } from './shared'
-import { resolvedPrimaryColor } from '@/utils/themeColor'
+import { resolvedPrimaryColor, resolvedPrimaryShade } from '@/utils/themeColor'
 
 /**
  * Standalone HTML report for the Releases page.
@@ -400,53 +400,136 @@ export function buildCheckSectionHtml(
  * the moment it is generated.
  */
 export const buildReportStyle = (): string => `
-  :root { color-scheme: light; }
+  :root {
+    color-scheme: light dark;
+    --report-page-bg: #f5f7fa;
+    --report-surface: #ffffff;
+    --report-border: #e5e7eb;
+    --report-border-soft: #f1f5f9;
+    --report-text: #1f2937;
+    --report-heading: #374151;
+    --report-muted: #6b7280;
+    --report-faint: #9ca3af;
+    --report-table-head-bg: #f3f4f6;
+    --report-table-alt: #fafafa;
+    --report-meta-alt-th: #eef0f3;
+    --report-accent: ${resolvedPrimaryColor()};
+    --report-self-bg: #f0f7ff;
+    --report-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+    --report-status-ok-bg: #dcfce7;
+    --report-status-ok-ink: #166534;
+    --report-status-info-bg: #e0e7ff;
+    --report-status-info-ink: #3730a3;
+    --report-status-missing-bg: #fee2e2;
+    --report-status-missing-ink: #991b1b;
+    --report-status-missing-border: #fca5a5;
+    --report-status-warn-bg: #fef3c7;
+    --report-status-warn-ink: #92400e;
+    --report-status-warn-border: #fcd34d;
+    --report-warning-ink: #92400e;
+    --report-stat-ok-border: #bbf7d0;
+    --report-stat-ok-bg: #f0fdf4;
+    --report-stat-missing-border: #fca5a5;
+    --report-stat-missing-bg: #fef2f2;
+    --report-stat-missing-ink: #dc2626;
+    --report-stat-warn-border: #fcd34d;
+    --report-stat-warn-bg: #fffbeb;
+    --report-cell-ok: #15803d;
+    --report-cell-missing: #b91c1c;
+    --report-section-missing: #b91c1c;
+    --report-section-missing-line: #dc2626;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --report-page-bg: #0f172a;
+      --report-surface: #1e293b;
+      --report-border: #334155;
+      --report-border-soft: #293548;
+      --report-text: #e2e8f0;
+      --report-heading: #f1f5f9;
+      --report-muted: #94a3b8;
+      --report-faint: #64748b;
+      --report-table-head-bg: #273449;
+      --report-table-alt: #223044;
+      --report-meta-alt-th: #273449;
+      --report-accent: ${resolvedPrimaryShade('light-3')};
+      --report-self-bg: rgba(64, 158, 255, 0.16);
+      --report-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+      --report-status-ok-bg: #14532d;
+      --report-status-ok-ink: #bbf7d0;
+      --report-status-info-bg: #312e81;
+      --report-status-info-ink: #c7d2fe;
+      --report-status-missing-bg: #7f1d1d;
+      --report-status-missing-ink: #fecaca;
+      --report-status-missing-border: #b91c1c;
+      --report-status-warn-bg: #78350f;
+      --report-status-warn-ink: #fde68a;
+      --report-status-warn-border: #b45309;
+      --report-warning-ink: #fcd34d;
+      --report-stat-ok-border: #166534;
+      --report-stat-ok-bg: #052e16;
+      --report-stat-missing-border: #991b1b;
+      --report-stat-missing-bg: #450a0a;
+      --report-stat-missing-ink: #f87171;
+      --report-stat-warn-border: #b45309;
+      --report-stat-warn-bg: #451a03;
+      --report-cell-ok: #4ade80;
+      --report-cell-missing: #f87171;
+      --report-section-missing: #f87171;
+      --report-section-missing-line: #ef4444;
+    }
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 32px; background: #f5f7fa; color: #1f2937;
+  body { margin: 0; padding: 32px; background: var(--report-page-bg); color: var(--report-text);
          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }
-  .report { max-width: 1100px; margin: 0 auto; background: #fff; border-radius: 12px; padding: 32px;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12); }
+  .report { max-width: 1100px; margin: 0 auto; background: var(--report-surface); border-radius: 12px; padding: 32px;
+            box-shadow: var(--report-shadow); }
   h1 { margin: 0 0 4px; font-size: 24px; }
-  h2 { margin: 32px 0 12px; font-size: 18px; border-bottom: 2px solid #e5e7eb; padding-bottom: 8px; }
-  h3 { margin: 24px 0 8px; font-size: 14px; color: #374151; }
-  .subtitle { margin: 0 0 20px; color: #6b7280; font-size: 13px; }
+  h2 { margin: 32px 0 12px; font-size: 18px; border-bottom: 2px solid var(--report-border); padding-bottom: 8px; }
+  h3 { margin: 24px 0 8px; font-size: 14px; color: var(--report-heading); }
+  .subtitle { margin: 0 0 20px; color: var(--report-muted); font-size: 13px; }
   table { border-collapse: collapse; width: 100%; }
-  table.meta { margin: 0 0 16px; font-size: 13px; border: 1px solid #e5e7eb; border-radius: 6px; overflow: hidden; }
-  table.meta th { width: 200px; text-align: left; vertical-align: top; background: #f3f4f6;
-                  color: #374151; font-weight: 600; padding: 8px 12px; border: 1px solid #e5e7eb; white-space: nowrap; }
-  table.meta td { padding: 8px 12px; border: 1px solid #e5e7eb; word-break: break-word; }
-  table.meta tr:nth-child(even) td { background: #fafafa; }
-  table.meta tr:nth-child(even) th { background: #eef0f3; }
-  table.data { font-size: 13px; margin-bottom: 8px; border: 1px solid #e5e7eb; }
-  table.data th { background: #f3f4f6; text-align: left; font-weight: 600; padding: 8px 10px;
-                  border-bottom: 1px solid #e5e7eb; white-space: nowrap; }
-  table.data td { padding: 8px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
-  table.data tr:nth-child(even) td { background: #fafafa; }
-  a { color: ${resolvedPrimaryColor()}; text-decoration: none; }
+  table.meta { margin: 0 0 16px; font-size: 13px; border: 1px solid var(--report-border); border-radius: 6px; overflow: hidden; }
+  table.meta th { width: 200px; text-align: left; vertical-align: top; background: var(--report-table-head-bg);
+                  color: var(--report-heading); font-weight: 600; padding: 8px 12px; border: 1px solid var(--report-border); white-space: nowrap; }
+  table.meta td { padding: 8px 12px; border: 1px solid var(--report-border); word-break: break-word; }
+  table.meta tr:nth-child(even) td { background: var(--report-table-alt); }
+  table.meta tr:nth-child(even) th { background: var(--report-meta-alt-th); }
+  table.data { font-size: 13px; margin-bottom: 8px; border: 1px solid var(--report-border); }
+  table.data th { background: var(--report-table-head-bg); text-align: left; font-weight: 600; padding: 8px 10px;
+                  border-bottom: 1px solid var(--report-border); white-space: nowrap; }
+  table.data td { padding: 8px 10px; border-bottom: 1px solid var(--report-border-soft); vertical-align: top; }
+  table.data tr:nth-child(even) td { background: var(--report-table-alt); }
+  a { color: var(--report-accent); text-decoration: none; }
   a:hover { text-decoration: underline; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
   .nowrap { white-space: nowrap; }
-  .muted { color: #9ca3af; font-size: 13px; }
+  .muted { color: var(--report-faint); font-size: 13px; }
   .status { display: inline-block; margin: 0 0 12px; padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; }
-  .status-ok { background: #dcfce7; color: #166534; }
-  .status-info { background: #e0e7ff; color: #3730a3; }
+  .status-ok { background: var(--report-status-ok-bg); color: var(--report-status-ok-ink); }
+  .status-info { background: var(--report-status-info-bg); color: var(--report-status-info-ink); }
   /* Missing commits are defects - highlighted in red, not amber */
-  .status-missing { background: #fee2e2; color: #991b1b; box-shadow: inset 0 0 0 1px #fca5a5; }
-  .status-warn { background: #fef3c7; color: #92400e; box-shadow: inset 0 0 0 1px #fcd34d; }
-  .warning { margin: 0 0 12px; color: #92400e; font-size: 13px; }
+  .status-missing { background: var(--report-status-missing-bg); color: var(--report-status-missing-ink);
+                    box-shadow: inset 0 0 0 1px var(--report-status-missing-border); }
+  .status-warn { background: var(--report-status-warn-bg); color: var(--report-status-warn-ink);
+                 box-shadow: inset 0 0 0 1px var(--report-status-warn-border); }
+  .warning { margin: 0 0 12px; color: var(--report-warning-ink); font-size: 13px; }
   .stats { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 4px; }
-  .stat { flex: 1 1 120px; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px; text-align: center; background: #fafafa; }
+  .stat { flex: 1 1 120px; border: 1px solid var(--report-border); border-radius: 8px; padding: 10px; text-align: center;
+          background: var(--report-table-alt); }
   .stat-value { display: block; font-size: 20px; font-weight: 700; }
-  .stat-label { display: block; font-size: 11px; color: #6b7280; }
-  .stat-ok { border-color: #bbf7d0; background: #f0fdf4; }
-  .stat-missing { border-color: #fca5a5; border-left: 4px solid #dc2626; background: #fef2f2; }
-  .stat-missing .stat-value { color: #dc2626; }
-  .stat-warn { border-color: #fcd34d; background: #fffbeb; }
-  .section-missing { color: #b91c1c; }
-  .section-missing::after { content: ''; display: block; margin-top: 6px; height: 2px; width: 72px; background: #dc2626; }
-  .cell-ok { color: #15803d; font-weight: 600; }
-  .cell-missing { color: #b91c1c; font-weight: 700; }
-  footer { margin-top: 32px; color: #9ca3af; font-size: 12px; text-align: center; }
+  .stat-label { display: block; font-size: 11px; color: var(--report-muted); }
+  .stat-ok { border-color: var(--report-stat-ok-border); background: var(--report-stat-ok-bg); }
+  .stat-missing { border-color: var(--report-stat-missing-border); border-left: 4px solid var(--report-stat-missing-ink);
+                  background: var(--report-stat-missing-bg); }
+  .stat-missing .stat-value { color: var(--report-stat-missing-ink); }
+  .stat-warn { border-color: var(--report-stat-warn-border); background: var(--report-stat-warn-bg); }
+  .section-missing { color: var(--report-section-missing); }
+  .section-missing::after { content: ''; display: block; margin-top: 6px; height: 2px; width: 72px;
+                            background: var(--report-section-missing-line); }
+  .cell-ok { color: var(--report-cell-ok); font-weight: 600; }
+  .cell-missing { color: var(--report-cell-missing); font-weight: 700; }
+  footer { margin-top: 32px; color: var(--report-faint); font-size: 12px; text-align: center; }
   @media print { body { background: #fff; padding: 0; } .report { box-shadow: none; border-radius: 0; } }
 `
 

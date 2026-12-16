@@ -76,9 +76,10 @@ const VERDICT_CLASS: Record<AppVersionDiffCode['verdict'], string> = {
 const APP_DIFF_STYLE_OVERRIDES = `
   .matrix td { white-space: nowrap; }
   .matrix td.pkg { font-weight: 600; }
-  .matrix tr:first-child td.pkg { background: #f0f7ff; }
+  .matrix tr:first-child td.pkg { background: var(--report-self-bg); }
   .pkg-heading { margin: 20px 0 6px; font-size: 13px; }
   .code-status { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
+  .code-status .status { margin: 0; }
 `
 
 /** Verdict badge plus the added/missing counts, as one compact line. */

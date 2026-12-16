@@ -272,6 +272,11 @@ def test_renderer_highlights_missing_commits() -> None:
     assert "commit-tr missing" in html
     assert "Not contained (1)" in html
     assert "Fix the parser" in html
+    # the status badge and its counts share one centred line, and the report
+    # follows the reader's light/dark preference
+    assert '<p class="code-status">' in html
+    assert ".code-status .status { margin: 0; }" in html
+    assert "@media (prefers-color-scheme: dark)" in html
 
 
 def test_report_timestamp_uses_the_displayed_timezone() -> None:
