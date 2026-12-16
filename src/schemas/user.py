@@ -2,6 +2,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
+from src.utils.password import validate_password_strength
+
 
 class UserBase(BaseModel):
     """Base user schema with common attributes"""
@@ -28,11 +30,12 @@ class UserCreate(UserBase):
     is_reviewer: bool = Field(default=False, description="Whether the user is a reviewer")
 
     @field_validator("password")
+    @classmethod
     def password_strength(cls, v):
         """Validate password strength"""
-        if len(v) < 8:
-            raise ValueError("Password must be at least 8 characters long")
-        return v
+        if v is None:
+            return v
+        return validate_password_strength(v)
 
 
 class UserUpdate(BaseModel):

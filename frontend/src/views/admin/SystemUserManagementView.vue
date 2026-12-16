@@ -160,6 +160,7 @@
         
         <el-form-item :label="t('admin.systemUserPage.password')" prop="password">
           <el-input v-model="createForm.password" type="password" :placeholder="t('admin.systemUserPage.enter_password')" show-password />
+          <PasswordRuleHints :password="createForm.password" />
         </el-form-item>
         
         <el-form-item :label="t('admin.systemUserPage.confirm_password')" prop="confirmPassword">
@@ -252,6 +253,7 @@
               :placeholder="t('admin.systemUserPage.enter_new_password')" 
               show-password 
             />
+            <PasswordRuleHints :password="resetPasswordForm.new_password" />
           </el-form-item>
           
           <el-form-item :label="t('admin.systemUserPage.confirm_password')" prop="confirm_password">
@@ -314,6 +316,8 @@ import { usersApi } from '@/api/users'
 import type { ResourceType, Role, RoleAssignment } from '@/types'
 import UserAvatar from '@/components/user/UserAvatar.vue'
 import RepositoryAccessDialog from '@/components/admin/RepositoryAccessDialog.vue'
+import PasswordRuleHints from '@/components/auth/PasswordRuleHints.vue'
+import { isPasswordValid } from '@/utils/passwordPolicy'
 
 const showAccessDialog = ref(false)
 const accessUserId = ref<number | null>(null)
@@ -379,6 +383,17 @@ const validatePass = (rule: any, value: string, callback: any) => {
   }
 }
 
+const validateResetNewPassword = (rule: any, value: string, callback: any) => {
+  if (value === '') {
+    callback(new Error(t('admin.systemUserPage.input_new_password')))
+  } else {
+    if (resetPasswordForm.confirm_password !== '') {
+      resetPasswordFormRef.value?.validateField('confirm_password')
+    }
+    callback()
+  }
+}
+
 const validatePass2 = (rule: any, value: string, callback: any) => {
   if (value === '') {
     callback(new Error(t('admin.systemUserPage.input_password_again')))
@@ -401,11 +416,10 @@ const validateCreatePass2 = (rule: any, value: string, callback: any) => {
 
 const resetPasswordRules: FormRules = {
   new_password: [
-    { required: true, message: t('admin.systemUserPage.input_new_password'), trigger: 'blur' },
-    { min: 8, message: t('admin.systemUserPage.password_min_8'), trigger: 'blur' },
+    { validator: validateResetNewPassword, trigger: ['blur', 'change'] },
   ],
   confirm_password: [
-    { validator: validatePass2, trigger: 'blur' },
+    { validator: validatePass2, trigger: ['blur', 'change'] },
   ],
 }
 
@@ -419,11 +433,10 @@ const createRules: FormRules = {
     { type: 'email', message: t('admin.systemUserPage.email_invalid'), trigger: 'blur' },
   ],
   password: [
-    { validator: validatePass, trigger: 'blur' },
-    { min: 6, message: t('admin.systemUserPage.password_min_6'), trigger: 'blur' },
+    { validator: validatePass, trigger: ['blur', 'change'] },
   ],
   confirmPassword: [
-    { validator: validateCreatePass2, trigger: 'blur' },
+    { validator: validateCreatePass2, trigger: ['blur', 'change'] },
   ],
 }
 
@@ -495,6 +508,7 @@ const handleCreate = async () => {
   
   await createFormRef.value.validate(async (valid) => {
     if (valid) {
+      if (!isPasswordValid(createForm.password)) return
       creating.value = true
       try {
         await authApi.adminCreateUser({
@@ -670,6 +684,7 @@ const handleResetPassword = async () => {
   
   await resetPasswordFormRef.value.validate(async (valid) => {
     if (valid) {
+      if (!isPasswordValid(resetPasswordForm.new_password)) return
       resettingPassword.value = true
       try {
         await authApi.adminResetPassword(selectedUserForReset.value.id, {

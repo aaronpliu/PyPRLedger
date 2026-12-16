@@ -57,6 +57,7 @@
                 <el-icon><Lock /></el-icon>
               </template>
             </el-input>
+            <PasswordRuleHints :password="form.password" />
           </el-form-item>
           
           <el-form-item prop="confirmPassword">
@@ -134,6 +135,8 @@ import { rbacApi } from '@/api/rbac'
 import { useI18n } from 'vue-i18n'
 import AuthSplitLayout from '@/components/auth/AuthSplitLayout.vue'
 import BrandLogo from '@/components/common/BrandLogo.vue'
+import PasswordRuleHints from '@/components/auth/PasswordRuleHints.vue'
+import { isPasswordValid } from '@/utils/passwordPolicy'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -197,11 +200,10 @@ const rules: FormRules = {
     { type: 'email', message: t('auth.email_invalid'), trigger: 'blur' },
   ],
   password: [
-    { validator: validatePass, trigger: 'blur' },
-    { min: 6, message: t('auth.password_min_length'), trigger: 'blur' },
+    { validator: validatePass, trigger: ['blur', 'change'] },
   ],
   confirmPassword: [
-    { validator: validatePass2, trigger: 'blur' },
+    { validator: validatePass2, trigger: ['blur', 'change'] },
   ],
 }
 
@@ -213,6 +215,7 @@ const handleRegister = async () => {
   
   await formRef.value.validate(async (valid) => {
     if (valid) {
+      if (!isPasswordValid(form.password)) return
       loading.value = true
       try {
         await authStore.register({

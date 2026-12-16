@@ -164,6 +164,7 @@
                   :placeholder="t('profile.password.new_ph')"
                   show-password
                 />
+                <PasswordRuleHints :password="passwordForm.new_password" />
               </el-form-item>
               
               <el-form-item :label="t('profile.password.confirm')" prop="confirm_password">
@@ -501,9 +502,11 @@ import dayjs from 'dayjs'
 import DelegationForm from '@/components/delegation/DelegationForm.vue'
 import AvatarUpload from '@/components/user/AvatarUpload.vue'
 import PATManagement from '@/components/auth/PATManagement.vue'
+import PasswordRuleHints from '@/components/auth/PasswordRuleHints.vue'
 import CommentTemplateManagement from '@/components/review/CommentTemplateManagement.vue'
 import type { AuthSession } from '@/types'
 import { describeSession } from '@/utils/device'
+import { isPasswordValid } from '@/utils/passwordPolicy'
 import { useTheme } from '@/composables/useTheme'
 import { MIN_READABLE_CONTRAST, THEME_COLOR_PRESETS, contrastWithWhite } from '@/utils/themeColor'
 
@@ -612,11 +615,10 @@ const passwordRules: FormRules = {
     { required: true, message: t('profile.password.input_current'), trigger: 'blur' },
   ],
   new_password: [
-    { validator: validatePass, trigger: 'blur' },
-    { min: 6, message: t('profile.password.min_length'), trigger: 'blur' },
+    { validator: validatePass, trigger: ['blur', 'change'] },
   ],
   confirm_password: [
-    { validator: validatePass2, trigger: 'blur' },
+    { validator: validatePass2, trigger: ['blur', 'change'] },
   ],
 }
 
@@ -919,6 +921,7 @@ const handleChangePassword = async () => {
   
   await passwordFormRef.value.validate(async (valid) => {
     if (valid) {
+      if (!isPasswordValid(passwordForm.new_password)) return
       changingPassword.value = true
       try {
         await authApi.changePassword({

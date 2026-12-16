@@ -7,6 +7,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
+from src.utils.password import validate_password_strength
+
 
 # A device description is stored in the session and rendered in a table cell, so
 # nothing in it needs to be longer than this.
@@ -61,12 +63,22 @@ class RegisterRequest(BaseModel):
     email: EmailStr | None = None
     password: str = Field(..., min_length=8)
 
+    @field_validator("password")
+    @classmethod
+    def _validate_password(cls, value: str) -> str:
+        return validate_password_strength(value)
+
 
 class ChangePasswordRequest(BaseModel):
     """Change password request schema"""
 
     old_password: str = Field(..., description="Current password")
     new_password: str = Field(..., min_length=8, description="New password")
+
+    @field_validator("new_password")
+    @classmethod
+    def _validate_new_password(cls, value: str) -> str:
+        return validate_password_strength(value)
 
 
 class AdminPasswordResetRequest(BaseModel):
@@ -77,6 +89,11 @@ class AdminPasswordResetRequest(BaseModel):
         default=True,
         description="Force user to change password on next login",
     )
+
+    @field_validator("new_password")
+    @classmethod
+    def _validate_new_password(cls, value: str) -> str:
+        return validate_password_strength(value)
 
 
 class TokenRefreshRequest(BaseModel):
