@@ -177,7 +177,7 @@
               </el-form-item>
               
               <el-form-item>
-                <el-button type="primary" :loading="changingPassword" @click="handleChangePassword">
+                <el-button type="primary" :loading="changingPassword" :disabled="!passwordValid" @click="handleChangePassword">
                   {{ t('profile.password.change') }}
                 </el-button>
               </el-form-item>
@@ -515,6 +515,7 @@ const authStore = useAuthStore()
 const { t } = useI18n()
 const passwordFormRef = ref<FormInstance>()
 const changingPassword = ref(false)
+const passwordValid = computed(() => isPasswordValid(passwordForm.new_password))
 const PROFILE_TABS = ['info', 'delegations', 'sessions', 'tokens', 'comment-templates', 'appearance']
 const requestedTab =
   typeof router.currentRoute.value.query.tab === 'string' ? router.currentRoute.value.query.tab : ''

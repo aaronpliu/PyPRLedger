@@ -80,6 +80,7 @@
               type="primary"
               size="large"
               :loading="loading"
+              :disabled="!passwordValid"
               @click="handleRegister"
               class="submit-button"
             >
@@ -125,7 +126,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { ElMessage } from 'element-plus'
@@ -168,6 +169,8 @@ const form = reactive({
   password: '',
   confirmPassword: '',
 })
+
+const passwordValid = computed(() => isPasswordValid(form.password))
 
 const validatePass = (rule: any, value: string, callback: any) => {
   if (value === '') {

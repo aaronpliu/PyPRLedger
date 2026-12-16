@@ -171,7 +171,7 @@
       <template #footer>
         <span class="dialog-footer">
           <el-button @click="showCreateDialog = false">{{ t('common.cancel') }}</el-button>
-          <el-button type="primary" :loading="creating" @click="handleCreate">
+          <el-button type="primary" :loading="creating" :disabled="!createPasswordValid" @click="handleCreate">
             Create User
           </el-button>
         </span>
@@ -286,7 +286,7 @@
       <template #footer>
         <span class="dialog-footer">
           <el-button @click="showResetPasswordDialogVisible = false">{{ t('common.cancel') }}</el-button>
-          <el-button type="primary" :loading="resettingPassword" @click="handleResetPassword">
+          <el-button type="primary" :loading="resettingPassword" :disabled="!resetPasswordValid" @click="handleResetPassword">
             {{ t('admin.systemUserPage.reset_password') }}
           </el-button>
         </span>
@@ -304,7 +304,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, watch } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { Plus, Search, Share, Key, MoreFilled, Delete } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
@@ -371,6 +371,9 @@ const createForm = reactive({
   password: '',
   confirmPassword: '',
 })
+
+const createPasswordValid = computed(() => isPasswordValid(createForm.password))
+const resetPasswordValid = computed(() => isPasswordValid(resetPasswordForm.new_password))
 
 const validatePass = (rule: any, value: string, callback: any) => {
   if (value === '') {

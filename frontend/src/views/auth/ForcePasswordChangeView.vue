@@ -54,6 +54,7 @@
             type="primary"
             size="large"
             :loading="loading"
+            :disabled="!passwordValid"
             @click="handleChangePassword"
             class="submit-button"
           >
@@ -77,7 +78,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref, reactive, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import type { FormInstance, FormRules } from 'element-plus'
@@ -102,6 +103,8 @@ const form = reactive({
   new_password: '',
   confirm_password: '',
 })
+
+const passwordValid = computed(() => isPasswordValid(form.new_password))
 
 const validatePass = (rule: any, value: string, callback: any) => {
   if (value === '') {
