@@ -248,8 +248,9 @@ def _commit_table(
     body_parts: list[str] = []
     for commit in rows:
         sha = _e(_field(commit, "display_id") or _field(commit, "id"))
-        url = _field(commit, "url")
-        sha_cell = f'<a href="{_e(url)}" target="_blank" rel="noopener">{sha}</a>' if url else sha
+        # commit URLs name the repository itself; a report shared outside the
+        # development team keeps the hash readable without exposing that path
+        sha_cell = sha
         author = _field(commit, "author_name") or _field(commit, "author_username") or "-"
         username = _field(commit, "author_username")
         author_cell = f'<span class="muted">@{_e(username)}</span>' if username else _e(author)

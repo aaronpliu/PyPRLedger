@@ -253,7 +253,7 @@ def test_renderer_highlights_missing_commits() -> None:
                             "author_email": None,
                             "author_timestamp": None,
                             "message": "Fix the parser",
-                            "url": None,
+                            "url": "https://git.example.com/CORE/app/commits/abc123",
                         }
                     ],
                     "truncated": False,
@@ -272,6 +272,9 @@ def test_renderer_highlights_missing_commits() -> None:
     assert "commit-tr missing" in html
     assert "Not contained (1)" in html
     assert "Fix the parser" in html
+    # commit hashes stay readable while their repository URLs are hidden
+    assert "abc123" in html
+    assert "https://git.example.com/CORE/app/commits/abc123" not in html
     # the status badge and its counts share one centred line, and the report
     # follows the reader's light/dark preference
     assert '<p class="code-status">' in html

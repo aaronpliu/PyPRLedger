@@ -175,6 +175,7 @@ export function commitTable(
   commits: CommitInfo[] | undefined,
   truncated = false,
   context?: ReleaseReportContext,
+  linkCommits = true,
 ): string {
   const rows = commits ?? []
   const note = truncated
@@ -187,9 +188,10 @@ export function commitTable(
   const body = rows
     .map((commit) => {
       const sha = escapeHtml(commit.display_id || commit.id)
-      const shaCell = commit.url
-        ? `<a href="${escapeHtml(commit.url)}" target="_blank" rel="noopener">${sha}</a>`
-        : sha
+      const shaCell =
+        linkCommits && commit.url
+          ? `<a href="${escapeHtml(commit.url)}" target="_blank" rel="noopener">${sha}</a>`
+          : sha
       const message = messageCell(commit.message, context?.jira)
       const fullMessage = escapeHtml(commit.message ?? '')
       return `<tr>

@@ -127,11 +127,12 @@ describe('appDiffReport', () => {
     // one section per adjacent pair, headed by its refs
     expect(html).toContain('v1.0.0 → v1.1.0')
 
-    // the application's added commits appear with their provider links
+    // the application's added commits appear with their provider links hidden
     expect(html).toContain('<h3>Ledger App</h3>')
     expect(html).not.toContain('<h3>app</h3>')
     expect(html).toContain('abcdef1')
-    expect(html).toContain('https://git.example.com/commits/abcdef1')
+    expect(html).not.toContain('https://git.example.com/commits/abcdef1')
+    expect(html).not.toContain('href="https://git.example.com/commits/abcdef1"')
 
     // the package's own comparison reports its missing commit
     expect(html).toContain('beef123')

@@ -159,13 +159,13 @@ function intervalCodeSection(
   ${
     interval.code.missing_commits.length
       ? `<h3 class="section-missing">${escapeHtml(t('appDiff.code_missing_heading'))} (${interval.code.missing_commits.length})</h3>
-  ${commitTable(interval.code.missing_commits, interval.code.truncated)}`
+  ${commitTable(interval.code.missing_commits, interval.code.truncated, context, false)}`
       : ''
   }
   ${
     interval.code.added_commits.length
       ? `<h3>${escapeHtml(t('appDiff.code_added_heading'))} (${interval.code.added_commits.length})</h3>
-  ${commitTable(interval.code.added_commits, false, context)}`
+  ${commitTable(interval.code.added_commits, false, context, false)}`
       : ''
   }`
 }
@@ -186,13 +186,13 @@ function packageCommitSection(
   ${
     pkg.code.missing_commits.length
       ? `<h3 class="section-missing">${escapeHtml(t('appDiff.code_missing_heading'))} (${pkg.code.missing_commits.length})</h3>
-  ${commitTable(pkg.code.missing_commits, pkg.code.truncated, context)}`
+  ${commitTable(pkg.code.missing_commits, pkg.code.truncated, context, false)}`
       : ''
   }
   ${
     pkg.code.added_commits.length
       ? `<h3>${escapeHtml(t('appDiff.code_added_heading'))} (${pkg.code.added_commits.length})</h3>
-  ${commitTable(pkg.code.added_commits, false, context)}`
+  ${commitTable(pkg.code.added_commits, false, context, false)}`
       : ''
   }`
 }
