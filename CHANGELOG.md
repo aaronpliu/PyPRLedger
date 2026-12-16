@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.47.1] - 2026-12-16
+
+**Backend Version**: 1.47.1
+**Frontend Version**: 1.44.1
+
+### Added
+- App Diff HTML reports (browser export and CI renderer) now identify the compared releases in the report title (`App Diff - ref1 -> ref2`) and show the registered application name in the version matrix, metadata, and per-pair commit section
+- Both App Diff and release HTML reports now follow the browser or system light/dark preference via `prefers-color-scheme`, with complete dark palettes for surfaces, tables, links, status badges, stat cards, and diff highlights
+
+### Changed
+- App Diff status verdict badges (`Contained`, `Missing commits`, etc.) now align with the commit counts on the same centered line
+- The App Diff row drawer opens at a responsive width (`min(100vw, clamp(640px, 56vw, 900px))`) while continuing to overlay the page without shrinking the version matrix
+- App Diff reports no longer hyperlink commit hashes; hashes stay readable as plain text so reports shared with stakeholders do not expose repository commit URLs
+- The App Diff application matrix row is now highlighted as the application row in the server-rendered report, and the report includes the registered application name in the response so aliases are used only for dependency-database queries
+
+---
+
 ## [1.47.0] - 2026-12-15
 
 **Backend Version**: 1.47.0
