@@ -75,55 +75,139 @@ _VERDICT_CLASS: dict[str, str] = {
 }
 
 _STYLE = """
-  :root { color-scheme: light; }
+  :root {
+    color-scheme: light dark;
+    --report-page-bg: #f5f7fa;
+    --report-surface: #ffffff;
+    --report-border: #e5e7eb;
+    --report-border-soft: #f1f5f9;
+    --report-text: #1f2937;
+    --report-heading: #374151;
+    --report-muted: #6b7280;
+    --report-faint: #9ca3af;
+    --report-table-head-bg: #f3f4f6;
+    --report-table-alt: #fafafa;
+    --report-accent: #2563eb;
+    --report-self-bg: #f0f7ff;
+    --report-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+    --report-status-ok-bg: #dcfce7;
+    --report-status-ok-ink: #166534;
+    --report-status-info-bg: #e0e7ff;
+    --report-status-info-ink: #3730a3;
+    --report-status-missing-bg: #fee2e2;
+    --report-status-missing-ink: #991b1b;
+    --report-status-missing-border: #fca5a5;
+    --report-status-warn-bg: #fef3c7;
+    --report-status-warn-ink: #92400e;
+    --report-status-warn-border: #fcd34d;
+    --report-warning-ink: #92400e;
+    --report-stat-ok-border: #bbf7d0;
+    --report-stat-ok-bg: #f0fdf4;
+    --report-stat-missing-border: #fca5a5;
+    --report-stat-missing-bg: #fef2f2;
+    --report-stat-missing-ink: #dc2626;
+    --report-stat-warn-border: #fcd34d;
+    --report-stat-warn-bg: #fffbeb;
+    --report-cell-ok: #15803d;
+    --report-cell-missing: #b91c1c;
+    --report-section-missing: #b91c1c;
+    --report-commit-missing-bg: #fef2f2;
+    --report-commit-missing-accent: #dc2626;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --report-page-bg: #0f172a;
+      --report-surface: #1e293b;
+      --report-border: #334155;
+      --report-border-soft: #293548;
+      --report-text: #e2e8f0;
+      --report-heading: #f1f5f9;
+      --report-muted: #94a3b8;
+      --report-faint: #64748b;
+      --report-table-head-bg: #273449;
+      --report-table-alt: #223044;
+      --report-accent: #60a5fa;
+      --report-self-bg: rgba(64, 158, 255, 0.16);
+      --report-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+      --report-status-ok-bg: #14532d;
+      --report-status-ok-ink: #bbf7d0;
+      --report-status-info-bg: #312e81;
+      --report-status-info-ink: #c7d2fe;
+      --report-status-missing-bg: #7f1d1d;
+      --report-status-missing-ink: #fecaca;
+      --report-status-missing-border: #b91c1c;
+      --report-status-warn-bg: #78350f;
+      --report-status-warn-ink: #fde68a;
+      --report-status-warn-border: #b45309;
+      --report-warning-ink: #fcd34d;
+      --report-stat-ok-border: #166534;
+      --report-stat-ok-bg: #052e16;
+      --report-stat-missing-border: #991b1b;
+      --report-stat-missing-bg: #450a0a;
+      --report-stat-missing-ink: #f87171;
+      --report-stat-warn-border: #b45309;
+      --report-stat-warn-bg: #451a03;
+      --report-cell-ok: #4ade80;
+      --report-cell-missing: #f87171;
+      --report-section-missing: #f87171;
+      --report-commit-missing-bg: #450a0a;
+      --report-commit-missing-accent: #ef4444;
+    }
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 32px; background: #f5f7fa; color: #1f2937;
+  body { margin: 0; padding: 32px; background: var(--report-page-bg); color: var(--report-text);
          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }
-  .report { max-width: 1100px; margin: 0 auto; background: #fff; border-radius: 12px; padding: 32px;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12); }
+  .report { max-width: 1100px; margin: 0 auto; background: var(--report-surface); border-radius: 12px; padding: 32px;
+            box-shadow: var(--report-shadow); }
   h1 { margin: 0 0 4px; font-size: 24px; }
-  h2 { margin: 32px 0 12px; font-size: 18px; border-bottom: 2px solid #e5e7eb; padding-bottom: 8px; }
-  h3 { margin: 24px 0 8px; font-size: 14px; color: #374151; }
-  h3.section-missing { color: #b91c1c; }
+  h2 { margin: 32px 0 12px; font-size: 18px; border-bottom: 2px solid var(--report-border); padding-bottom: 8px; }
+  h3 { margin: 24px 0 8px; font-size: 14px; color: var(--report-heading); }
+  h3.section-missing { color: var(--report-section-missing); }
   .pkg-heading { margin: 20px 0 6px; font-size: 13px; }
-  .subtitle { margin: 0 0 20px; color: #6b7280; font-size: 13px; }
+  .subtitle { margin: 0 0 20px; color: var(--report-muted); font-size: 13px; }
   table { border-collapse: collapse; width: 100%; }
-  table.meta { margin: 0 0 16px; font-size: 13px; border: 1px solid #e5e7eb; border-radius: 6px; overflow: hidden; }
-  table.meta th { width: 200px; text-align: left; vertical-align: top; background: #f3f4f6;
-                  color: #374151; font-weight: 600; padding: 8px 12px; border: 1px solid #e5e7eb; white-space: nowrap; }
-  table.meta td { padding: 8px 12px; border: 1px solid #e5e7eb; word-break: break-word; }
-  table.data { font-size: 13px; margin-bottom: 8px; border: 1px solid #e5e7eb; }
-  table.data th { background: #f3f4f6; text-align: left; font-weight: 600; padding: 8px 10px;
-                  border-bottom: 1px solid #e5e7eb; white-space: nowrap; }
-  table.data td { padding: 8px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
-  table.data tr:nth-child(even) td { background: #fafafa; }
+  table.meta { margin: 0 0 16px; font-size: 13px; border: 1px solid var(--report-border); border-radius: 6px; overflow: hidden; }
+  table.meta th { width: 200px; text-align: left; vertical-align: top; background: var(--report-table-head-bg);
+                  color: var(--report-heading); font-weight: 600; padding: 8px 12px; border: 1px solid var(--report-border); white-space: nowrap; }
+  table.meta td { padding: 8px 12px; border: 1px solid var(--report-border); word-break: break-word; }
+  table.data { font-size: 13px; margin-bottom: 8px; border: 1px solid var(--report-border); }
+  table.data th { background: var(--report-table-head-bg); text-align: left; font-weight: 600; padding: 8px 10px;
+                  border-bottom: 1px solid var(--report-border); white-space: nowrap; }
+  table.data td { padding: 8px 10px; border-bottom: 1px solid var(--report-border-soft); vertical-align: top; }
+  table.data tr:nth-child(even) td { background: var(--report-table-alt); }
   table.data.matrix td { white-space: nowrap; }
   table.data td.pkg { font-weight: 600; }
-  table.data tr.self td.pkg { background: #f0f7ff; }
-  a { color: #2563eb; text-decoration: none; }
+  table.data td.pkg.self { background: var(--report-self-bg); }
+  a { color: var(--report-accent); text-decoration: none; }
   a:hover { text-decoration: underline; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-  .muted { color: #9ca3af; font-size: 13px; }
+  .muted { color: var(--report-faint); font-size: 13px; }
   .status { display: inline-block; margin: 0 0 12px; padding: 6px 14px; border-radius: 999px;
             font-size: 13px; font-weight: 600; }
-  .status-ok { background: #dcfce7; color: #166534; }
-  .status-info { background: #e0e7ff; color: #3730a3; }
-  .status-missing { background: #fee2e2; color: #991b1b; box-shadow: inset 0 0 0 1px #fca5a5; }
-  .status-warn { background: #fef3c7; color: #92400e; box-shadow: inset 0 0 0 1px #fcd34d; }
-  .warning { margin: 0 0 12px; color: #92400e; font-size: 13px; }
+  .status-ok { background: var(--report-status-ok-bg); color: var(--report-status-ok-ink); }
+  .status-info { background: var(--report-status-info-bg); color: var(--report-status-info-ink); }
+  .status-missing { background: var(--report-status-missing-bg); color: var(--report-status-missing-ink);
+                    box-shadow: inset 0 0 0 1px var(--report-status-missing-border); }
+  .status-warn { background: var(--report-status-warn-bg); color: var(--report-status-warn-ink);
+                 box-shadow: inset 0 0 0 1px var(--report-status-warn-border); }
+  .warning { margin: 0 0 12px; color: var(--report-warning-ink); font-size: 13px; }
+  .code-status { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
+  .code-status .status { margin: 0; }
   .stats { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 4px; }
-  .stat { flex: 1 1 120px; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px;
-          text-align: center; background: #fafafa; }
+  .stat { flex: 1 1 120px; border: 1px solid var(--report-border); border-radius: 8px; padding: 10px;
+          text-align: center; background: var(--report-table-alt); }
   .stat-value { display: block; font-size: 20px; font-weight: 700; }
-  .stat-label { display: block; font-size: 11px; color: #6b7280; }
-  .stat-ok { border-color: #bbf7d0; background: #f0fdf4; }
-  .stat-missing { border-color: #fca5a5; border-left: 4px solid #dc2626; background: #fef2f2; }
-  .stat-missing .stat-value { color: #dc2626; }
-  .stat-warn { border-color: #fcd34d; background: #fffbeb; }
-  .cell-ok { color: #15803d; font-weight: 600; }
-  .cell-missing { color: #b91c1c; font-weight: 700; }
-  .commit-tr.missing td { background: #fef2f2; box-shadow: inset 3px 0 0 #dc2626; }
-  footer { margin-top: 32px; color: #9ca3af; font-size: 12px; text-align: center; }
+  .stat-label { display: block; font-size: 11px; color: var(--report-muted); }
+  .stat-ok { border-color: var(--report-stat-ok-border); background: var(--report-stat-ok-bg); }
+  .stat-missing { border-color: var(--report-stat-missing-border); border-left: 4px solid var(--report-stat-missing-ink);
+                  background: var(--report-stat-missing-bg); }
+  .stat-missing .stat-value { color: var(--report-stat-missing-ink); }
+  .stat-warn { border-color: var(--report-stat-warn-border); background: var(--report-stat-warn-bg); }
+  .cell-ok { color: var(--report-cell-ok); font-weight: 600; }
+  .cell-missing { color: var(--report-cell-missing); font-weight: 700; }
+  .commit-tr.missing td { background: var(--report-commit-missing-bg);
+                          box-shadow: inset 3px 0 0 var(--report-commit-missing-accent); }
+  footer { margin-top: 32px; color: var(--report-faint); font-size: 12px; text-align: center; }
   @media print { body { background: #fff; padding: 0; } .report { box-shadow: none; border-radius: 0; } }
 """
 
@@ -164,8 +248,9 @@ def _commit_table(
     body_parts: list[str] = []
     for commit in rows:
         sha = _e(_field(commit, "display_id") or _field(commit, "id"))
-        url = _field(commit, "url")
-        sha_cell = f'<a href="{_e(url)}" target="_blank" rel="noopener">{sha}</a>' if url else sha
+        # commit URLs name the repository itself; a report shared outside the
+        # development team keeps the hash readable without exposing that path
+        sha_cell = sha
         author = _field(commit, "author_name") or _field(commit, "author_username") or "-"
         username = _field(commit, "author_username")
         author_cell = f'<span class="muted">@{_e(username)}</span>' if username else _e(author)
@@ -218,7 +303,7 @@ def _code_status(code: AppVersionDiffCode | None) -> str:
         if code.missing_count
         else ""
     )
-    return f"<p>{badge} {added}{' · ' + missing if missing else ''}</p>"
+    return f'<p class="code-status">{badge} {added}{" · " + missing if missing else ""}</p>'
 
 
 def _code_commits(code: AppVersionDiffCode | None, tz_name: str | None = None) -> str:
@@ -244,7 +329,8 @@ def _matrix_section(result: AppVersionDiffResponse) -> str:
             f'<td class="matrix">{_e(version) if version else "-"}</td>' for version in row.versions
         )
         self_class = " self" if row.kind == "application" else ""
-        rows.append(f'<tr><td class="pkg{self_class}">{_e(row.name)}</td>{cells}</tr>')
+        label = result.app_name if row.kind == "application" and result.app_name else row.name
+        rows.append(f'<tr><td class="pkg{self_class}">{_e(label)}</td>{cells}</tr>')
 
     return (
         '<section class="report-section">'
@@ -305,6 +391,7 @@ def _interval_section(
     interval: AppVersionDiffInterval,
     index: int,
     tz_name: str | None = None,
+    app_name: str | None = None,
 ) -> str:
     summary = interval.summary or {}
     heading = f"{index + 2}. {_e(interval.source_ref)} &rarr; {_e(interval.target_ref)}"
@@ -339,7 +426,7 @@ def _interval_section(
         + _package_overview(interval)
         + "<h3>Commit Details</h3>"
         + (
-            f"<h3>Application</h3>{_code_status(interval.code)}"
+            f"<h3>{_e(app_name or 'Application')}</h3>{_code_status(interval.code)}"
             f"{_code_commits(interval.code, tz_name=tz_name)}"
             if interval.code
             else ""
@@ -361,7 +448,12 @@ def render_app_diff_report(
     sections = [
         _matrix_section(result),
         *[
-            _interval_section(interval, index, tz_name=resolved_tz)
+            _interval_section(
+                interval,
+                index,
+                tz_name=resolved_tz,
+                app_name=result.app_name,
+            )
             for index, interval in enumerate(result.intervals)
         ],
     ]
@@ -377,7 +469,11 @@ def render_app_diff_report(
         ]
     )
 
-    title = f"App Diff - {result.app_name or result.repository_slug}"
+    title = (
+        f"App Diff - {' -> '.join(release.ref for release in result.releases)}"
+        if result.releases
+        else "App Diff"
+    )
     body = "\n".join(sections)
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -389,7 +485,7 @@ def render_app_diff_report(
 </head>
 <body>
 <div class="report">
-  <h1>App Diff</h1>
+  <h1>{_e(title)}</h1>
   <p class="subtitle">{_e(result.project_key)} / {_e(result.repository_slug)} &middot; {_e(result.app_name)}</p>
   {meta}
   {body}

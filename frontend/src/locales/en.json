@@ -157,6 +157,13 @@
     "email_invalid": "Please input correct email address",
     "password_min_length": "Password must be at least 6 characters",
     "password_min_length_8": "Password must be at least 8 characters",
+    "password_rules": {
+      "min_length": "At least 8 characters",
+      "uppercase": "At least one uppercase letter (A-Z)",
+      "lowercase": "At least one lowercase letter (a-z)",
+      "number": "At least one number (0-9)",
+      "special": "At least one special symbol"
+    },
     "new_password_required": "Please input new password",
     "login_success": "Login successful",
     "logout_success": "Logged out successfully",

@@ -116,6 +116,10 @@ describe('appDiffReport', () => {
 
     // the matrix carries every row and every release
     expect(html).toContain('Ledger App')
+    expect(html).toContain('<title>App Diff - v1.0.0 -&gt; v1.1.0</title>')
+    expect(html).toContain('<h1>App Diff - v1.0.0 -&gt; v1.1.0</h1>')
+    expect(html).toContain('<td class="pkg self">Ledger App</td>')
+    expect(html).not.toContain('<td class="pkg self">ledger-app</td>')
     expect(html).toContain('v1.0.0')
     expect(html).toContain('v1.1.0')
     expect(html).toContain('>pylang<')
@@ -123,9 +127,12 @@ describe('appDiffReport', () => {
     // one section per adjacent pair, headed by its refs
     expect(html).toContain('v1.0.0 → v1.1.0')
 
-    // the application's added commits appear with their provider links
+    // the application's added commits appear with their provider links hidden
+    expect(html).toContain('<h3>Ledger App</h3>')
+    expect(html).not.toContain('<h3>app</h3>')
     expect(html).toContain('abcdef1')
-    expect(html).toContain('https://git.example.com/commits/abcdef1')
+    expect(html).not.toContain('https://git.example.com/commits/abcdef1')
+    expect(html).not.toContain('href="https://git.example.com/commits/abcdef1"')
 
     // the package's own comparison reports its missing commit
     expect(html).toContain('beef123')
@@ -133,6 +140,11 @@ describe('appDiffReport', () => {
     // the message body is escaped into the hover title, never rendered raw
     expect(html).toContain('title="Fix the parser bug')
     expect(html).not.toContain('<Long body')
+
+    // the status badge and its counts share one centred line, and the report
+    // follows the reader's light/dark preference
+    expect(html).toContain('.code-status .status { margin: 0; }')
+    expect(html).toContain('@media (prefers-color-scheme: dark)')
   })
 
   it('links a JIRA ticket key in a commit subject when the report carries settings', () => {
@@ -186,7 +198,10 @@ describe('appDiffReport', () => {
       })),
     }
 
-    const html = buildAppDiffReportHtml({ result: hostile, context })
+    const html = buildAppDiffReportHtml({
+      result: hostile,
+      context: { ...context, app_name: hostile.app_name },
+    })
     expect(html).not.toContain('<script>alert')
     expect(html).not.toContain('<img src=x')
     expect(html).toContain('&lt;script&gt;')

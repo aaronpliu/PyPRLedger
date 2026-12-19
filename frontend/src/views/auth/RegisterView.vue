@@ -57,6 +57,7 @@
                 <el-icon><Lock /></el-icon>
               </template>
             </el-input>
+            <PasswordRuleHints :password="form.password" />
           </el-form-item>
           
           <el-form-item prop="confirmPassword">
@@ -79,6 +80,7 @@
               type="primary"
               size="large"
               :loading="loading"
+              :disabled="!passwordValid"
               @click="handleRegister"
               class="submit-button"
             >
@@ -124,7 +126,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { ElMessage } from 'element-plus'
@@ -134,6 +136,8 @@ import { rbacApi } from '@/api/rbac'
 import { useI18n } from 'vue-i18n'
 import AuthSplitLayout from '@/components/auth/AuthSplitLayout.vue'
 import BrandLogo from '@/components/common/BrandLogo.vue'
+import PasswordRuleHints from '@/components/auth/PasswordRuleHints.vue'
+import { isPasswordValid } from '@/utils/passwordPolicy'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -166,6 +170,8 @@ const form = reactive({
   confirmPassword: '',
 })
 
+const passwordValid = computed(() => isPasswordValid(form.password))
+
 const validatePass = (rule: any, value: string, callback: any) => {
   if (value === '') {
     callback(new Error(t('auth.password_required')))
@@ -197,11 +203,10 @@ const rules: FormRules = {
     { type: 'email', message: t('auth.email_invalid'), trigger: 'blur' },
   ],
   password: [
-    { validator: validatePass, trigger: 'blur' },
-    { min: 6, message: t('auth.password_min_length'), trigger: 'blur' },
+    { validator: validatePass, trigger: ['blur', 'change'] },
   ],
   confirmPassword: [
-    { validator: validatePass2, trigger: 'blur' },
+    { validator: validatePass2, trigger: ['blur', 'change'] },
   ],
 }
 
@@ -213,6 +218,7 @@ const handleRegister = async () => {
   
   await formRef.value.validate(async (valid) => {
     if (valid) {
+      if (!isPasswordValid(form.password)) return
       loading.value = true
       try {
         await authStore.register({

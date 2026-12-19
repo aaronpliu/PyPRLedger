@@ -31,6 +31,7 @@
               <el-icon><Lock /></el-icon>
             </template>
           </el-input>
+          <PasswordRuleHints :password="form.new_password" />
         </el-form-item>
 
         <el-form-item prop="confirm_password">
@@ -53,6 +54,7 @@
             type="primary"
             size="large"
             :loading="loading"
+            :disabled="!passwordValid"
             @click="handleChangePassword"
             class="submit-button"
           >
@@ -76,7 +78,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref, reactive, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import type { FormInstance, FormRules } from 'element-plus'
@@ -85,7 +87,9 @@ import { Lock } from '@element-plus/icons-vue'
 import { useI18n } from 'vue-i18n'
 import AuthSplitLayout from '@/components/auth/AuthSplitLayout.vue'
 import BrandLogo from '@/components/common/BrandLogo.vue'
+import PasswordRuleHints from '@/components/auth/PasswordRuleHints.vue'
 import { authApi } from '@/api/auth'
+import { isPasswordValid } from '@/utils/passwordPolicy'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -100,11 +104,11 @@ const form = reactive({
   confirm_password: '',
 })
 
+const passwordValid = computed(() => isPasswordValid(form.new_password))
+
 const validatePass = (rule: any, value: string, callback: any) => {
   if (value === '') {
     callback(new Error(t('auth.new_password_required')))
-  } else if (value.length < 8) {
-    callback(new Error(t('auth.password_min_length_8')))
   } else {
     if (form.confirm_password !== '') {
       formRef.value?.validateField('confirm_password')
@@ -125,10 +129,10 @@ const validatePass2 = (rule: any, value: string, callback: any) => {
 
 const rules: FormRules = {
   new_password: [
-    { validator: validatePass, trigger: 'blur' },
+    { validator: validatePass, trigger: ['blur', 'change'] },
   ],
   confirm_password: [
-    { validator: validatePass2, trigger: 'blur' },
+    { validator: validatePass2, trigger: ['blur', 'change'] },
   ],
 }
 
@@ -140,6 +144,7 @@ const handleChangePassword = async () => {
 
   await formRef.value.validate(async (valid) => {
     if (valid) {
+      if (!isPasswordValid(form.new_password)) return
       loading.value = true
       try {
         // Call change password API

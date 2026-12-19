@@ -113,6 +113,10 @@ async def test_report_endpoint_returns_html(async_client, authenticated_client) 
     html = response.text
     assert MOCK_APP_NAME in html
     assert MOCK_TAG in html and MOCK_BRANCH in html
+    # the report title names the compared releases
+    title = f"App Diff - {MOCK_TAG} -&gt; {MOCK_BRANCH}"
+    assert f"<title>{title}</title>" in html
+    assert f"<h1>{title}</h1>" in html
     # the version matrix carries the application row
     assert "Version Matrix" in html
     # every pair gets its own section; the heading spells the refs with an arrow entity
@@ -180,6 +184,38 @@ def test_renderer_escapes_hostile_values() -> None:
     assert "&lt;script&gt;" in html
 
 
+def test_renderer_uses_the_registered_application_name_and_versions_in_the_title() -> None:
+    result = AppVersionDiffResponse(
+        project_key="CORE",
+        repository_slug="app",
+        app_name="Registered App",
+        git_provider="bitbucket_server",
+        verdict="changed",
+        summary={},
+        releases=[
+            {"ref": "v1.0.0", "released_at": None, "has_record": True},
+            {"ref": "v1.1.0", "released_at": None, "has_record": True},
+        ],
+        rows=[
+            {
+                "kind": "application",
+                "name": "app",
+                "versions": ["1.0.0", "1.1.0"],
+                "moves": [None],
+            }
+        ],
+        intervals=[],
+        package_comparisons={"per_pair": 1, "page_total": 1, "batch": 1, "remaining": 0},
+    )
+
+    html = render_app_diff_report(result)
+
+    assert "<title>App Diff - v1.0.0 -&gt; v1.1.0</title>" in html
+    assert "<h1>App Diff - v1.0.0 -&gt; v1.1.0</h1>" in html
+    assert '<td class="pkg self">Registered App</td>' in html
+    assert '<td class="pkg self">app</td>' not in html
+
+
 def test_renderer_highlights_missing_commits() -> None:
     result = AppVersionDiffResponse(
         project_key="CORE",
@@ -217,7 +253,7 @@ def test_renderer_highlights_missing_commits() -> None:
                             "author_email": None,
                             "author_timestamp": None,
                             "message": "Fix the parser",
-                            "url": None,
+                            "url": "https://git.example.com/CORE/app/commits/abc123",
                         }
                     ],
                     "truncated": False,
@@ -231,9 +267,19 @@ def test_renderer_highlights_missing_commits() -> None:
 
     html = render_app_diff_report(result)
     # the not-contained commit is painted as a defect: red row, red heading
+    assert "<h3>App</h3>" in html
+    assert "<h3>Application</h3>" not in html
     assert "commit-tr missing" in html
     assert "Not contained (1)" in html
     assert "Fix the parser" in html
+    # commit hashes stay readable while their repository URLs are hidden
+    assert "abc123" in html
+    assert "https://git.example.com/CORE/app/commits/abc123" not in html
+    # the status badge and its counts share one centred line, and the report
+    # follows the reader's light/dark preference
+    assert '<p class="code-status">' in html
+    assert ".code-status .status { margin: 0; }" in html
+    assert "@media (prefers-color-scheme: dark)" in html
 
 
 def test_report_timestamp_uses_the_displayed_timezone() -> None:

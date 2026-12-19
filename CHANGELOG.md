@@ -7,6 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.47.2] - 2026-12-19
+
+**Backend Version**: 1.47.2
+**Frontend Version**: 1.44.2
+
+### Added
+- Registration and every password add/update path now enforce a shared password policy: at least 8 characters including at least one uppercase letter, one lowercase letter, one number, and one special symbol. The backend validates it on registration, password change, admin password reset, and user creation schemas, while the frontend mirrors the same checks for instant feedback
+- Password forms (registration, forced password change, profile password change, admin create-user and reset-password dialogs) now show a live rule checklist that starts neutral grey and lights each rule green as it matches; submit buttons stay disabled until the password satisfies every rule, so an invalid password can no longer fail silently
+
+### Changed
+- Password forms no longer display the previous inline policy error message; the live rule checklist is the single validation feedback
+- The Task Assignment → Applications submenu now scrolls inside its own bounded popup with a thin scrollbar and contained overscroll instead of stretching past the viewport, so long application lists no longer trigger the browser scrollbar or page jitter and bottom entries remain easy to select
+
+---
+
+## [1.47.1] - 2026-12-16
+
+**Backend Version**: 1.47.1
+**Frontend Version**: 1.44.1
+
+### Added
+- App Diff HTML reports (browser export and CI renderer) now identify the compared releases in the report title (`App Diff - ref1 -> ref2`) and show the registered application name in the version matrix, metadata, and per-pair commit section
+- Both App Diff and release HTML reports now follow the browser or system light/dark preference via `prefers-color-scheme`, with complete dark palettes for surfaces, tables, links, status badges, stat cards, and diff highlights
+
+### Changed
+- App Diff status verdict badges (`Contained`, `Missing commits`, etc.) now align with the commit counts on the same centered line
+- The App Diff row drawer opens at a responsive width (`min(100vw, clamp(640px, 56vw, 900px))`) while continuing to overlay the page without shrinking the version matrix
+- App Diff reports no longer hyperlink commit hashes; hashes stay readable as plain text so reports shared with stakeholders do not expose repository commit URLs
+- The App Diff application matrix row is now highlighted as the application row in the server-rendered report, and the report includes the registered application name in the response so aliases are used only for dependency-database queries
+
+---
+
 ## [1.47.0] - 2026-12-15
 
 **Backend Version**: 1.47.0

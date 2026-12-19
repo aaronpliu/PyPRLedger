@@ -116,7 +116,11 @@ async def _run_compare(
     # The provider decides the shape of the rest of the read (only a Cloud request
     # carries a workspace), so it is filled in before the application is resolved.
     payload = await with_repository_provider(payload, db)
-    # the dependency database is asked for the repository's alias when it has one
+    # the page shows the registered application name, while the dependency
+    # database is asked for the repository's alias when it has one
+    display_app_name = await registry.get_app_name(
+        payload.project_key, payload.repository_slug, db
+    )
     app_name = await registry.get_dependency_app_name(
         payload.project_key, payload.repository_slug, db
     )
@@ -125,7 +129,8 @@ async def _run_compare(
         extra={
             "project_key": payload.project_key,
             "repository_slug": payload.repository_slug,
-            "app_name": app_name,
+            "app_name": display_app_name,
+            "dependency_app_name": app_name,
             "releases": payload.refs,
             "refresh": payload.refresh,
             "user_id": current_user.id,
@@ -136,6 +141,7 @@ async def _run_compare(
         payload,
         app_name=app_name,
         resolve_dependency_repository=_dependency_repository_resolver(registry, payload, db),
+        display_app_name=display_app_name,
     )
 
 
