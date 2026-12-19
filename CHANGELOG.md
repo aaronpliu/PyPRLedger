@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.47.2] - 2026-12-19
+
+**Backend Version**: 1.47.2
+**Frontend Version**: 1.44.2
+
+### Added
+- Registration and every password add/update path now enforce a shared password policy: at least 8 characters including at least one uppercase letter, one lowercase letter, one number, and one special symbol. The backend validates it on registration, password change, admin password reset, and user creation schemas, while the frontend mirrors the same checks for instant feedback
+- Password forms (registration, forced password change, profile password change, admin create-user and reset-password dialogs) now show a live rule checklist that starts neutral grey and lights each rule green as it matches; submit buttons stay disabled until the password satisfies every rule, so an invalid password can no longer fail silently
+
+### Changed
+- Password forms no longer display the previous inline policy error message; the live rule checklist is the single validation feedback
+- The Task Assignment → Applications submenu now scrolls inside its own bounded popup with a thin scrollbar and contained overscroll instead of stretching past the viewport, so long application lists no longer trigger the browser scrollbar or page jitter and bottom entries remain easy to select
+
+---
+
 ## [1.47.1] - 2026-12-16
 
 **Backend Version**: 1.47.1
