@@ -32,7 +32,7 @@
               <el-sub-menu v-if="isAdmin" index="/task-assignment">
                 <template #title>{{ t('menu.taskAssignment') }}</template>
                 <!-- Applications sub-group -->
-                <el-sub-menu index="/applications">
+                <el-sub-menu index="/applications" popper-class="applications-menu-popper">
                   <template #title>{{ t('menu.applications') }}</template>
                   <el-menu-item index="/task-assignment">{{ t('menu.allTasks') }}</el-menu-item>
                   <el-menu-item
@@ -276,6 +276,28 @@ const handleCommand = (command: string) => {
 .header-left :deep(.el-menu--horizontal) {
   border-bottom: none;
   white-space: nowrap;
+}
+
+/* The applications popup is teleported to body, so it scrolls inside its own
+   bounded panel instead of stretching past the viewport and scrolling the page. */
+:global(.applications-menu-popper .el-menu--popup) {
+  max-height: min(60vh, 420px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+:global(.applications-menu-popper .el-menu--popup::-webkit-scrollbar) {
+  width: 6px;
+}
+
+:global(.applications-menu-popper .el-menu--popup::-webkit-scrollbar-thumb) {
+  background: var(--el-border-color);
+  border-radius: 3px;
+}
+
+:global(.applications-menu-popper .el-menu--popup::-webkit-scrollbar-track) {
+  background: transparent;
 }
 
 .header-actions {
