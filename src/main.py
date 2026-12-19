@@ -164,6 +164,14 @@ async def lifespan(app: FastAPIOffline) -> AsyncGenerator:
     logger.info("Starting application...")
     await init_db()
     await init_redis()
+    try:
+        async with get_db_context() as db:
+            from src.services.bootstrap_service import ensure_bootstrap_admin
+
+            await ensure_bootstrap_admin(db)
+    except Exception as e:
+        logger.error(f"Failed to initialize bootstrap admin: {e}", exc_info=True)
+        raise
     metrics_collector.startup()
     # after init_db, so the engine exists for the SQLAlchemy instrumentation
     setup_tracing(app)

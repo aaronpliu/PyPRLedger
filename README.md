@@ -288,9 +288,17 @@ uv run uvicorn src.main:app --host 0.0.0.0 --port 8000 --workers 4
 
 ### 10. Access Application
 
+- **Frontend**: http://localhost:3000
 - **API**: http://localhost:8000
 - **Documentation**: http://localhost:8000/api/docs
 - **Metrics**: http://localhost:8000/api/metrics
+
+### 11. Initialize the Administrator
+
+A fresh database has no `system_admin` account, so choose one of two supported bootstraps:
+
+- **First-user bootstrap (default)**: open `/register` and create the first account; the first registered user is assigned `system_admin` automatically. Register immediately after starting on a fresh database, then manage further users from the admin panel.
+- **Environment bootstrap**: before starting the backend, set `INITIAL_ADMIN_USERNAME`, `INITIAL_ADMIN_PASSWORD`, and optionally `INITIAL_ADMIN_EMAIL` in `.env`. The password must contain at least 8 characters with an uppercase letter, a lowercase letter, a number, and a special symbol. When no `system_admin` exists, startup creates the account and forces a password change on first login. Once a `system_admin` exists, these values are ignored.
 
 ## API Endpoints
 

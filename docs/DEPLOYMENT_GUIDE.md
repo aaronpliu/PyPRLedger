@@ -107,6 +107,13 @@ uv run uvicorn src.main:app --host 0.0.0.0 --port 8000 --workers 4
 - **Documentation**: http://localhost:8000/api/docs
 - **Metrics**: http://localhost:8000/api/metrics
 
+### 11. Initialize the Administrator
+
+A fresh database has no `system_admin` account. Two supported bootstraps:
+
+- **First-user bootstrap (default)**: register the first account through `/register`; the first registered user becomes `system_admin` automatically. Do this immediately after starting on a fresh database and before exposing registration publicly.
+- **Environment bootstrap**: set `INITIAL_ADMIN_USERNAME`, `INITIAL_ADMIN_PASSWORD`, and optionally `INITIAL_ADMIN_EMAIL` in `.env` before starting the API. The password must be at least 8 characters with an uppercase letter, a lowercase letter, a number, and a special symbol. If no `system_admin` exists at startup, the account is created with `system_admin` and `must_change_password=True`. Once any `system_admin` exists, the variables are ignored.
+
 ---
 
 ## 🐳 Docker Deployment
@@ -140,6 +147,8 @@ code-review-grafana        Up
 ```bash
 docker-compose exec api alembic upgrade head
 ```
+
+Then initialize the administrator using either bootstrap described in [Initialize the Administrator](#11-initialize-the-administrator): set `INITIAL_ADMIN_*` in `.env` before `docker-compose up -d`, or register the first account right away.
 
 #### 4. View Logs
 

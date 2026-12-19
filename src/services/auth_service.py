@@ -13,7 +13,7 @@ from uuid import uuid4
 
 from jwt import ExpiredSignatureError, InvalidTokenError
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.config import settings
@@ -474,6 +474,10 @@ class AuthService:
                 status_code=400,
             )
 
+        existing_user_count = int(
+            (await self.db.execute(select(func.count()).select_from(AuthUser))).scalar_one()
+        )
+
         # Try to find matching Bitbucket user
         git_user = None
         if register_data.username:
@@ -506,7 +510,11 @@ class AuthService:
 
         # Auto-assign role based on Bitbucket user association
         has_git_user = git_user is not None
-        await self._assign_default_role(new_auth_user.id, has_git_user)
+        if existing_user_count == 0:
+            await self._assign_role(new_auth_user.id, "system_admin")
+            logger.info(f"First registered user {new_auth_user.username} became system_admin")
+        else:
+            await self._assign_default_role(new_auth_user.id, has_git_user)
 
         return await self._create_token_response(
             new_auth_user,
@@ -916,23 +924,36 @@ class AuthService:
             auth_user_id: The newly created auth user ID
             has_git_user: Whether a matching Bitbucket user was found
         """
+        role_name = "reviewer" if has_git_user else "viewer"
+        assigned = await self._assign_role(auth_user_id, role_name)
+        if assigned:
+            logger.info(
+                f"Auto-assigned {role_name} role to user {auth_user_id} "
+                f"(has_git_user={has_git_user})"
+            )
+
+    async def _assign_role(self, auth_user_id: int, role_name: str) -> bool:
+        """Assign a predefined global role to a user.
+
+        Args:
+            auth_user_id: The auth user ID to assign the role to
+            role_name: Name of the role to assign
+
+        Returns:
+            True when the role was assigned, False when the role is missing
+        """
         from src.models.role import Role
         from src.services.rbac_service import RBACService
 
         rbac_service = RBACService(self.db)
 
-        # Determine role based on Bitbucket user association
-        # If has Bitbucket user -> reviewer, otherwise -> viewer
-        role_name = "reviewer" if has_git_user else "viewer"
-
-        # Get role by name
         stmt = select(Role).where(Role.name == role_name)
         result = await self.db.execute(stmt)
         role = result.scalar_one_or_none()
 
         if not role:
             logger.warning(f"{role_name} role not found, skipping auto-assignment")
-            return
+            return False
 
         try:
             await rbac_service.assign_role(
@@ -940,15 +961,12 @@ class AuthService:
                 role_id=role.id,
                 resource_type="global",
                 resource_id=None,
-                granted_by=None,  # System assigned
+                granted_by=None,
             )
-            logger.info(
-                f"Auto-assigned {role_name} role to user {auth_user_id} "
-                f"(has_git_user={has_git_user})"
-            )
+            return True
         except Exception as e:
-            logger.error(f"Failed to assign default role to user {auth_user_id}: {e}")
-            # Don't fail registration if role assignment fails
+            logger.error(f"Failed to assign {role_name} role to user {auth_user_id}: {e}")
+            return False
 
     async def _upgrade_linked_user_role(self, auth_user_id: int) -> None:
         """Upgrade user role from viewer to reviewer after Bitbucket user association

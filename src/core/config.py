@@ -217,6 +217,25 @@ class Settings(BaseSettings):
         default=15,
         description="How long a locked username stays blocked after too many failed logins.",
     )
+    INITIAL_ADMIN_USERNAME: str = Field(
+        default="",
+        description=(
+            "Optional bootstrap system_admin username. When set together with "
+            "INITIAL_ADMIN_PASSWORD and no system_admin exists, startup creates "
+            "the account and forces a password change on first login."
+        ),
+    )
+    INITIAL_ADMIN_PASSWORD: str = Field(
+        default="",
+        description=(
+            "Bootstrap password for INITIAL_ADMIN_USERNAME. Must satisfy the "
+            "password policy (8+ chars, uppercase, lowercase, number, special symbol)."
+        ),
+    )
+    INITIAL_ADMIN_EMAIL: str = Field(
+        default="",
+        description="Optional email address for the environment-initialized system_admin.",
+    )
 
     # CORS configuration
     BACKEND_CORS_ORIGINS: str = Field(
