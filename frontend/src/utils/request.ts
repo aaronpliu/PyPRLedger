@@ -5,7 +5,7 @@ import router from '@/router'
 import i18n from '@/i18n'
 import { useAuthStore } from '@/stores/auth'
 import { beginProgress, endProgress } from '@/composables/useProgress'
-import { confirmBackendDown, markBackendAvailable } from '@/composables/useBackendAvailability'
+import { confirmBackendDown, isNetworkFailure, markBackendAvailable } from '@/composables/useBackendAvailability'
 import { CLIENT_DEVICE_HEADER, getClientDeviceHeader } from '@/utils/deviceInfo'
 
 type RetryableRequestConfig = InternalAxiosRequestConfig & {
@@ -29,6 +29,11 @@ const AUTH_EXCLUDED_PATHS = ['/auth/login', '/auth/register', '/auth/refresh', '
 // The requests the app makes on its own, with no reader waiting for an answer: a
 // heartbeat or a poll should not flash the progress bar every few seconds.
 const SILENT_REQUEST_PATHS = ['/auth/heartbeat', '/auth/refresh', '/notifications/unread-count']
+
+// A blocked TLS handshake can leave a request hanging instead of failing at once.
+// Auth requests sit on the critical path (startup, idle heartbeat, login), so a
+// shorter ceiling keeps the reader from staring at a spinner for 30 seconds.
+const AUTH_TIMEOUT_MS = 10000
 
 function isSilentRequest(url?: string): boolean {
   return Boolean(url && SILENT_REQUEST_PATHS.some((path) => url.includes(path)))
@@ -165,6 +170,10 @@ request.interceptors.request.use(
 
     config.headers['Accept-Language'] = currentLocale()
 
+    if (config.url?.includes('/auth/')) {
+      config.timeout = Math.min(config.timeout ?? 30000, AUTH_TIMEOUT_MS)
+    }
+
     // Announce the request, unless it is background traffic. The id travels with
     // the config so that whichever interceptor sees the request settle closes it.
     if (!tracked._silent && !isSilentRequest(config.url)) {
@@ -192,7 +201,14 @@ request.interceptors.request.use(
         token = await refreshAccessToken()
       } catch (error) {
         endProgress(tracked._progressId)
-        await redirectToLogin()
+        // A browser that blocks the TLS handshake gives no HTTP answer. That is
+        // not an expired session: keep the stored tokens and let the reachability
+        // probe show certificate guidance so a reload can recover the session.
+        if (isNetworkFailure(error)) {
+          void confirmBackendDown()
+        } else {
+          await redirectToLogin()
+        }
         return Promise.reject(error)
       }
     }
@@ -235,8 +251,12 @@ request.interceptors.response.use(
               const token = await refreshAccessToken()
               originalRequest.headers.Authorization = `Bearer ${token}`
               return request(originalRequest)
-            } catch {
-              await redirectToLogin()
+            } catch (refreshError) {
+              if (isNetworkFailure(refreshError)) {
+                void confirmBackendDown()
+              } else {
+                await redirectToLogin()
+              }
             }
           } else if (!isAuthExcluded(originalRequest?.url)) {
             await redirectToLogin()
@@ -308,7 +328,13 @@ request.interceptors.response.use(
       // heartbeat is how an idle reader notices the service went away, and the
       // probe keeps one flaky poll from putting the page up.
       void confirmBackendDown()
-      if (!originalRequest?._suppressGlobalError && !isSilentRequest(originalRequest?.url)) {
+      // Auth views render their own connection guidance; a toast on top of it
+      // would say "Network error" when the real cause is a blocked certificate.
+      if (
+        !originalRequest?._suppressGlobalError &&
+        !isSilentRequest(originalRequest?.url) &&
+        !isAuthExcluded(originalRequest?.url)
+      ) {
         ElMessage.error(translate('errors.network_error'))
       }
     }

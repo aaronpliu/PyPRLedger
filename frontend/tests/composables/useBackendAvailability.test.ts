@@ -7,6 +7,7 @@ import {
   checkBackend,
   confirmBackendDown,
   healthEndpoint,
+  isNetworkFailure,
   markBackendAvailable,
   markBackendUnavailable,
   useBackendReachabilityProbe,
@@ -31,6 +32,23 @@ function networkFailure() {
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
 }
+
+describe('isNetworkFailure', () => {
+  it('recognises an Axios error with no HTTP answer', () => {
+    expect(isNetworkFailure({ isAxiosError: true, code: 'ERR_NETWORK', config: {} })).toBe(true)
+    expect(isNetworkFailure(Object.assign(new Error('Network Error'), { config: {} }))).toBe(true)
+  })
+
+  it('does not treat an HTTP answer as a connection failure', () => {
+    expect(isNetworkFailure({ isAxiosError: true, response: { status: 401 } })).toBe(false)
+    expect(isNetworkFailure({ isAxiosError: true, response: { status: 502 } })).toBe(false)
+  })
+
+  it('does not treat our own errors as a connection failure', () => {
+    expect(isNetworkFailure(new Error('Refresh token missing'))).toBe(false)
+    expect(isNetworkFailure(null)).toBe(false)
+  })
+})
 
 describe('useBackendAvailability', () => {
   beforeEach(() => {

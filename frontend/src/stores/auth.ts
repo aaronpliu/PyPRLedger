@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { authApi } from '@/api/auth'
 import type { User, LoginRequest, RegisterRequest, TokenResponse } from '@/types'
 import router from '@/router'
+import { isNetworkFailure } from '@/composables/useBackendAvailability'
 // TODO: Import WebSocket service when backend implements Socket.IO
 // import { wsService } from '@/utils/websocket'
 
@@ -105,7 +106,11 @@ export const useAuthStore = defineStore('auth', () => {
       localStorage.setItem('user_profile', JSON.stringify(profile))
     } catch (error) {
       console.error('Failed to fetch user profile:', error)
-      clearAuth()
+      // A browser-blocked connection is not a rejected session: keep the stored
+      // tokens so reloading after trusting the certificate restores the session.
+      if (!isNetworkFailure(error)) {
+        clearAuth()
+      }
       throw error
     }
   }
@@ -150,8 +155,10 @@ export const useAuthStore = defineStore('auth', () => {
 
       try {
         await fetchUserProfile()
-      } catch {
-        clearAuth()
+      } catch (error) {
+        if (!isNetworkFailure(error)) {
+          clearAuth()
+        }
       } finally {
         isInitialized.value = true
         initPromise = null

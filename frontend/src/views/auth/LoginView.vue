@@ -65,7 +65,25 @@
                the footer down while the reader was looking elsewhere -->
           <div class="error-slot" role="alert" aria-live="assertive">
             <el-alert
-              v-if="loginError"
+              v-if="connectionBlocked"
+              :title="t('errors.connection_blocked')"
+              type="error"
+              :closable="true"
+              @close="connectionBlocked = false"
+              show-icon
+              class="inline-error"
+            >
+              <template #default>
+                <div class="blocked-error__body">
+                  <span>{{ t('errors.connection_blocked_hint') }}</span>
+                  <el-button size="small" type="primary" @click="reloadPage">
+                    {{ t('errors.reload_page') }}
+                  </el-button>
+                </div>
+              </template>
+            </el-alert>
+            <el-alert
+              v-else-if="loginError"
               :title="loginError"
               type="error"
               :closable="true"
@@ -108,6 +126,7 @@ import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import { User, Lock } from '@element-plus/icons-vue'
 import { rbacApi } from '@/api/rbac'
+import { confirmBackendDown, isNetworkFailure } from '@/composables/useBackendAvailability'
 import { useI18n } from 'vue-i18n'
 import AuthSplitLayout from '@/components/auth/AuthSplitLayout.vue'
 import BrandLogo from '@/components/common/BrandLogo.vue'
@@ -120,6 +139,11 @@ const formRef = ref<FormInstance>()
 const loading = ref(false)
 const registrationEnabled = ref(false)
 const loginError = ref('')
+const connectionBlocked = ref(false)
+
+function reloadPage() {
+  window.location.reload()
+}
 
 // Check if registration is enabled
 onMounted(async () => {
@@ -154,15 +178,17 @@ const rules = computed<FormRules>(() => ({
 // A message already on screen was written in the previous language
 watch(locale, () => {
   loginError.value = ''
+  connectionBlocked.value = false
   formRef.value?.clearValidate()
 })
 
 const handleLogin = async () => {
   if (!formRef.value) return
-  
+
   // Clear previous errors
   loginError.value = ''
-  
+  connectionBlocked.value = false
+
   await formRef.value.validate(async (valid) => {
     if (valid) {
       loading.value = true
@@ -171,16 +197,26 @@ const handleLogin = async () => {
         router.push('/')
       } catch (error: any) {
         console.error('Login error:', error)
-        
+
+        // No HTTP answer means the browser refused the connection (an untrusted
+        // or self-signed certificate is common on the intranet). Showing
+        // "Network Error" or "login failed" sends the reader down the wrong path;
+        // the recovery is to trust the certificate and reload the page.
+        if (isNetworkFailure(error)) {
+          void confirmBackendDown()
+          connectionBlocked.value = true
+          return
+        }
+
         // Extract specific error message from the response
         // Backend returns: { error: "CODE", message: "Human readable message", detail: null }
         const responseData = error?.response?.data
-        loginError.value = responseData?.message || 
-                         responseData?.detail || 
+        loginError.value = responseData?.message ||
+                         responseData?.detail ||
                          responseData?.error ||
                          error?.message ||
                          t('auth.login_failed')
-        
+
         console.log('Extracted error message:', loginError.value)
       } finally {
         loading.value = false
@@ -360,6 +396,14 @@ const handleLogin = async () => {
   margin: 0 0 16px;
   border-radius: 8px;
   animation: slideDown 0.3s ease;
+}
+
+.blocked-error__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  line-height: 1.5;
 }
 
 @keyframes slideDown {

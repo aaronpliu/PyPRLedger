@@ -112,4 +112,41 @@ describe('Auth Store', () => {
     expect(authStore.user?.roles).toContain('admin')
     expect(authStore.user?.roles).not.toContain('reviewer')
   })
+
+  it('keeps the stored session when initAuth hits a browser-blocked connection', async () => {
+    vi.mocked(authApi.getCurrentUser).mockRejectedValue(
+      Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' }),
+    )
+    localStorage.setItem('access_token', 'saved_token')
+    localStorage.setItem('refresh_token', 'saved_refresh')
+    localStorage.setItem('user_profile', JSON.stringify(mockUser))
+
+    const authStore = useAuthStore()
+    await authStore.initAuth()
+
+    expect(authStore.isInitialized).toBe(true)
+    expect(authStore.isAuthenticated).toBe(true)
+    expect(localStorage.getItem('access_token')).toBe('saved_token')
+    expect(localStorage.getItem('refresh_token')).toBe('saved_refresh')
+    expect(authStore.user?.username).toBe('testuser')
+  })
+
+  it('clears the stored session when initAuth gets a real 401', async () => {
+    vi.mocked(authApi.getCurrentUser).mockRejectedValue(
+      Object.assign(new Error('Unauthorized'), {
+        isAxiosError: true,
+        response: { status: 401, data: {} },
+      }),
+    )
+    localStorage.setItem('access_token', 'saved_token')
+    localStorage.setItem('refresh_token', 'saved_refresh')
+
+    const authStore = useAuthStore()
+    await authStore.initAuth()
+
+    expect(authStore.isInitialized).toBe(true)
+    expect(authStore.isAuthenticated).toBe(false)
+    expect(localStorage.getItem('access_token')).toBeNull()
+    expect(localStorage.getItem('refresh_token')).toBeNull()
+  })
 })

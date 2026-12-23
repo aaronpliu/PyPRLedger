@@ -2,23 +2,37 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import type { AxiosRequestConfig } from 'axios'
 
+const { routerReplace, clearAuth, refreshSession, errorToast, warningToast } = vi.hoisted(() => ({
+  routerReplace: vi.fn(),
+  clearAuth: vi.fn(),
+  refreshSession: vi.fn(),
+  errorToast: vi.fn(),
+  warningToast: vi.fn(),
+}))
+
 vi.mock('@/router', () => ({
-  default: { currentRoute: { value: { path: '/' } }, replace: vi.fn() },
+  default: { currentRoute: { value: { path: '/' } }, replace: routerReplace },
 }))
 vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({
     isAuthenticated: true,
     isInitialized: true,
     user: null,
-    clearAuth: vi.fn(),
-    refreshSession: vi.fn(),
+    clearAuth,
+    refreshSession,
   }),
 }))
 
 // The outage flagging path shows a message, but the message itself is not what the
 // test reads - keep Element Plus out of the way.
 vi.mock('element-plus', () => ({
-  ElMessage: { error: vi.fn(), warning: vi.fn(), closeAll: vi.fn(), info: vi.fn(), success: vi.fn() },
+  ElMessage: {
+    error: errorToast,
+    warning: warningToast,
+    closeAll: vi.fn(),
+    info: vi.fn(),
+    success: vi.fn(),
+  },
 }))
 
 import request from '@/utils/request'
@@ -46,6 +60,11 @@ function installGatedAdapter() {
   }
   return () => release()
 }
+
+afterEach(() => {
+  request.defaults.adapter = undefined
+  vi.clearAllMocks()
+})
 
 describe('request progress wiring', () => {
   beforeEach(() => {
@@ -204,6 +223,114 @@ describe('service outage detection', () => {
 
     expect(backendUnavailable.value).toBe(false)
     expect(backendSuspect.value).toBe(false)
+  })
+})
+
+describe('blocked connection during authentication', () => {
+  beforeEach(() => {
+    markBackendAvailable()
+    localStorage.clear()
+    refreshSession.mockReset()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function expiringToken(): string {
+    const payload = btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 30 }))
+    return `header.${payload}.signature`
+  }
+
+  function networkError(): Error {
+    return Object.assign(new Error('Network Error'), { config: { url: '/auth/refresh' } })
+  }
+
+  function probeFails() {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('down')))
+  }
+
+  it('keeps the stored session when a token refresh is blocked by the browser', async () => {
+    probeFails()
+    refreshSession.mockRejectedValue(networkError())
+    localStorage.setItem('access_token', expiringToken())
+    localStorage.setItem('refresh_token', 'refresh')
+
+    await expect(request.get('/release/notes')).rejects.toThrow('Network Error')
+
+    expect(clearAuth).not.toHaveBeenCalled()
+    expect(routerReplace).not.toHaveBeenCalled()
+    expect(warningToast).not.toHaveBeenCalled()
+    expect(localStorage.getItem('refresh_token')).toBe('refresh')
+    await vi.waitFor(() => expect(globalThis.fetch).toHaveBeenCalled())
+  })
+
+  it('does not redirect to login when refreshing after a 401 is blocked', async () => {
+    probeFails()
+    refreshSession.mockRejectedValue(networkError())
+    localStorage.setItem('access_token', 'valid-but-stale')
+    localStorage.setItem('refresh_token', 'refresh')
+    request.defaults.adapter = async (config) => {
+      throw Object.assign(new Error('Unauthorized'), {
+        config,
+        response: { status: 401, data: {} },
+      })
+    }
+
+    await expect(request.get('/release/notes')).rejects.toThrow('Unauthorized')
+
+    expect(clearAuth).not.toHaveBeenCalled()
+    expect(routerReplace).not.toHaveBeenCalled()
+    expect(warningToast).not.toHaveBeenCalled()
+  })
+
+  it('still redirects to login when the refresh is really rejected', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ status: 200 }))
+    refreshSession.mockRejectedValue(
+      Object.assign(new Error('Unauthorized'), {
+        isAxiosError: true,
+        response: { status: 401, data: {} },
+      }),
+    )
+    localStorage.setItem('access_token', 'valid-but-stale')
+    localStorage.setItem('refresh_token', 'refresh')
+    request.defaults.adapter = async (config) => {
+      throw Object.assign(new Error('Unauthorized'), {
+        config,
+        response: { status: 401, data: {} },
+      })
+    }
+
+    await expect(request.get('/release/notes')).rejects.toThrow('Unauthorized')
+
+    expect(clearAuth).toHaveBeenCalled()
+    expect(routerReplace).toHaveBeenCalledWith('/login')
+  })
+
+  it('caps auth requests at a shorter timeout than ordinary requests', async () => {
+    const timeouts: Array<number | undefined> = []
+    request.defaults.adapter = async (config) => {
+      timeouts.push(config.timeout)
+      return { data: { ok: true }, status: 200, statusText: 'OK', headers: {}, config }
+    }
+
+    await request.post('/auth/login', {})
+    await request.get('/release/notes')
+
+    expect(timeouts[0]).toBeLessThan(30000)
+    expect(timeouts[1]).toBe(30000)
+  })
+
+  it('leaves the login error wording to the view instead of showing a network toast', async () => {
+    probeFails()
+    request.defaults.adapter = async (config) => {
+      throw Object.assign(new Error('Network Error'), { config })
+    }
+
+    await expect(request.post('/auth/login', {})).rejects.toThrow('Network Error')
+
+    expect(errorToast).not.toHaveBeenCalled()
+    await vi.waitFor(() => expect(globalThis.fetch).toHaveBeenCalled())
   })
 })
 

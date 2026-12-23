@@ -25,6 +25,35 @@ export const backendConnectionBlocked = ref(false)
 
 type FailureKind = 'network' | 'gateway'
 
+/**
+ * Whether an error happened before the browser got any HTTP answer at all.
+ *
+ * A rejected TLS handshake (the self-signed certificate case on intranet
+ * deployments) and a dropped socket both surface as an Axios error with no
+ * ``response``. That is different from an HTTP 401 or a 502: the server did
+ * answer, so the failure is about the session or the service, not the browser's
+ * connection. Callers use this to avoid logging a reader out when the browser
+ * simply refused to connect.
+ *
+ * Plain errors raised by our own code (such as a missing refresh token) are not
+ * connection failures, so an Axios-like shape is required.
+ */
+export function isNetworkFailure(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) {
+    return false
+  }
+  const candidate = error as { response?: unknown; isAxiosError?: boolean; code?: string; config?: unknown }
+  if (candidate.response) {
+    return false
+  }
+  return (
+    candidate.isAxiosError === true ||
+    candidate.code === 'ERR_NETWORK' ||
+    candidate.code === 'ECONNABORTED' ||
+    Boolean(candidate.config)
+  )
+}
+
 const HEALTH_TIMEOUT_MS = 8000
 /** Failures this close together are one finding; further apart they are two. */
 const CONSECUTIVE_WINDOW_MS = 30000
