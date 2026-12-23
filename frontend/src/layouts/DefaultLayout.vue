@@ -278,10 +278,10 @@ const handleCommand = (command: string) => {
   white-space: nowrap;
 }
 
-/* The applications popup is teleported to body, so it scrolls inside its own
-   bounded panel instead of stretching past the viewport and scrolling the page. */
+/* The applications popup is teleported to body. Cap it by the space actually
+   available below the header so it scrolls only when the list cannot fit. */
 :global(.applications-menu-popper .el-menu--popup) {
-  max-height: min(60vh, 420px);
+  max-height: calc(100vh - var(--el-menu-horizontal-height, 60px) - 20px);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
