@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.48.0] - 2026-12-23
+
+**Backend Version**: 1.48.0
+**Frontend Version**: 1.45.0
+
+### Added
+- System initialization now has a standard administrator bootstrap: the first registered user automatically receives the `system_admin` role, and deployments can instead seed an administrator at startup with `INITIAL_ADMIN_USERNAME`, `INITIAL_ADMIN_PASSWORD` and `INITIAL_ADMIN_EMAIL` (created with `must_change_password` enabled, subject to the shared password policy). This replaces the manual database role update previously needed after forking the project
+- Backend reachability detection now distinguishes a confirmed gateway outage (repeated 502/503/504) from a browser-blocked connection (repeated network-level failures), which is what an untrusted or self-signed certificate looks like on an intranet. A blocked connection shows a non-modal banner with certificate guidance and a page reload action rather than claiming the service is unavailable, and the banner clears automatically once the browser accepts the connection
+- Authentication is now resilient to browser-blocked TLS connections: token refresh and profile loading keep the stored session when no HTTP answer arrives instead of raising a false session expiry or clearing credentials, and a failed login caused by a blocked connection shows certificate guidance with a Reload page button instead of a misleading `Network Error` or login failure. Auth requests also use a shorter timeout so a stalled handshake no longer leaves the reader waiting 30 seconds
+
+### Changed
+- The Task Assignment → Applications submenu uses the viewport's available height (`calc(100vh - header height - 20px)`) as its popup limit, so the internal scrollbar appears only when the menu items genuinely do not fit instead of showing up while plenty of space remains
+
+### Fixed
+- After a period of inactivity on an intranet deployment with a self-signed certificate, returning to log in no longer logs the user out with a session-expired message, displays a confusing login failure, or waits on a long timeout; trusting the site certificate and reloading the page recovers the session
+
+---
+
 ## [1.47.2] - 2026-12-19
 
 **Backend Version**: 1.47.2
