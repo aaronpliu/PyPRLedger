@@ -24,6 +24,7 @@ vi.mock('element-plus', () => ({
 import request from '@/utils/request'
 import { resetProgress, useProgress } from '@/composables/useProgress'
 import {
+  backendConnectionBlocked,
   backendSuspect,
   backendUnavailable,
   confirmBackendDown,
@@ -121,7 +122,7 @@ describe('service outage detection', () => {
     expect(backendUnavailable.value).toBe(false)
   })
 
-  it('calls the service unavailable when the next probe fails too', async () => {
+  it('calls the connection blocked when the next probe fails too', async () => {
     probeFails()
     requestCannotReach()
 
@@ -132,7 +133,8 @@ describe('service outage detection', () => {
     // the shell keeps asking while in doubt, and the second answer settles it
     await confirmBackendDown()
 
-    expect(backendUnavailable.value).toBe(true)
+    expect(backendConnectionBlocked.value).toBe(true)
+    expect(backendUnavailable.value).toBe(false)
   })
 
   it('keeps the page away when a request fails but the backend answers the probe', async () => {
@@ -145,7 +147,7 @@ describe('service outage detection', () => {
     expect(backendUnavailable.value).toBe(false)
   })
 
-  it('detects an outage from background traffic too', async () => {
+  it('detects a blocked connection from background traffic too', async () => {
     probeFails()
     requestCannotReach()
 
@@ -155,7 +157,8 @@ describe('service outage detection', () => {
 
     await confirmBackendDown()
 
-    expect(backendUnavailable.value).toBe(true)
+    expect(backendConnectionBlocked.value).toBe(true)
+    expect(backendUnavailable.value).toBe(false)
   })
 
   it('asks the probe when a gateway answers for a backend that is gone', async () => {

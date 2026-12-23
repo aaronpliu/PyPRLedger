@@ -5,8 +5,9 @@
       <FestivalOverlay />
       <router-view />
       <ServiceUnavailableNotice
-        v-if="backendSuspect || backendUnavailable"
+        v-if="backendSuspect || backendUnavailable || backendConnectionBlocked"
         :confirmed="backendUnavailable"
+        :blocked="backendConnectionBlocked"
       />
       <PWAInstallPrompt />
       <PageAgentLauncher
@@ -36,6 +37,7 @@ import { usePageAgent } from '@/composables/usePageAgent'
 import {
   backendSuspect,
   backendUnavailable,
+  backendConnectionBlocked,
   useBackendReachabilityProbe,
 } from '@/composables/useBackendAvailability'
 

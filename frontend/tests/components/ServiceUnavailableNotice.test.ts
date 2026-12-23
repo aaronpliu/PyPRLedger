@@ -11,10 +11,10 @@ vi.mock('@/composables/useBackendAvailability', () => ({
   checkBackend: () => checkBackend(),
 }))
 
-function mountNotice(confirmed: boolean) {
+function mountNotice(confirmed: boolean, blocked = false) {
   const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: enMessages } })
   return mount(ServiceUnavailableNotice, {
-    props: { confirmed },
+    props: { confirmed, blocked },
     global: { plugins: [ElementPlus, i18n] },
   })
 }
@@ -38,6 +38,25 @@ describe('ServiceUnavailableNotice', () => {
     expect(wrapper.text()).toContain(enMessages.errors.retry)
     // the banner is for the doubt; the outage is not also a banner
     expect(wrapper.text()).not.toContain(enMessages.errors.connection_lost)
+  })
+
+  it('offers certificate guidance and reload instead of the outage page when blocked', async () => {
+    const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {})
+    const wrapper = mountNotice(false, true)
+
+    expect(wrapper.find('[role="alertdialog"]').exists()).toBe(false)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain(enMessages.errors.connection_blocked)
+    expect(wrapper.text()).toContain(enMessages.errors.connection_blocked_hint)
+    expect(wrapper.text()).toContain(enMessages.errors.reload_page)
+    expect(wrapper.text()).not.toContain(enMessages.errors.service_unavailable)
+    expect(wrapper.text()).not.toContain(enMessages.errors.connection_lost)
+
+    const buttons = wrapper.findAll('button')
+    await buttons[1].trigger('click')
+    expect(reload).toHaveBeenCalled()
+
+    reload.mockRestore()
   })
 
   it('says that it is still unavailable when the retry gets no answer', async () => {

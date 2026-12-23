@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 import {
+  backendConnectionBlocked,
   backendSuspect,
   backendUnavailable,
   checkBackend,
@@ -50,12 +51,15 @@ describe('useBackendAvailability', () => {
 
   it('flags and clears the outage state by hand', () => {
     expect(backendUnavailable.value).toBe(false)
+    expect(backendConnectionBlocked.value).toBe(false)
     markBackendUnavailable()
     expect(backendUnavailable.value).toBe(true)
     expect(backendSuspect.value).toBe(true)
+    expect(backendConnectionBlocked.value).toBe(false)
     markBackendAvailable()
     expect(backendUnavailable.value).toBe(false)
     expect(backendSuspect.value).toBe(false)
+    expect(backendConnectionBlocked.value).toBe(false)
   })
 
   it('reads a healthy answer as available', async () => {
@@ -64,6 +68,7 @@ describe('useBackendAvailability', () => {
     await expect(checkBackend()).resolves.toBe(true)
     expect(backendSuspect.value).toBe(false)
     expect(backendUnavailable.value).toBe(false)
+    expect(backendConnectionBlocked.value).toBe(false)
   })
 
   it('reads a gateway answer as the backend being gone', async () => {
@@ -73,6 +78,7 @@ describe('useBackendAvailability', () => {
     // one answer is a doubt about the connection, not a verdict on the service
     expect(backendSuspect.value).toBe(true)
     expect(backendUnavailable.value).toBe(false)
+    expect(backendConnectionBlocked.value).toBe(false)
   })
 
   it('reads any other answer as the service still being there', async () => {
@@ -94,15 +100,39 @@ describe('useBackendAvailability', () => {
     await expect(checkBackend()).resolves.toBe(false)
     expect(backendSuspect.value).toBe(true)
     expect(backendUnavailable.value).toBe(false)
+    expect(backendConnectionBlocked.value).toBe(false)
   })
 
-  it('calls the service unavailable once probes fail twice in a row', async () => {
-    networkFailure()
+  it('calls the service unavailable once gateway probes fail twice in a row', async () => {
+    answerWith(502)
 
     await checkBackend()
     await checkBackend()
 
     expect(backendUnavailable.value).toBe(true)
+    expect(backendConnectionBlocked.value).toBe(false)
+  })
+
+  it('calls it a blocked connection once network probes fail twice in a row', async () => {
+    networkFailure()
+
+    await checkBackend()
+    await checkBackend()
+
+    expect(backendConnectionBlocked.value).toBe(true)
+    expect(backendUnavailable.value).toBe(false)
+  })
+
+  it('does not add a gateway failure and a network failure into one verdict', async () => {
+    networkFailure()
+    await checkBackend()
+
+    answerWith(503)
+    await checkBackend()
+
+    expect(backendSuspect.value).toBe(true)
+    expect(backendUnavailable.value).toBe(false)
+    expect(backendConnectionBlocked.value).toBe(false)
   })
 
   it('an answer between two failures keeps the page away', async () => {
@@ -117,6 +147,7 @@ describe('useBackendAvailability', () => {
 
     expect(backendSuspect.value).toBe(true)
     expect(backendUnavailable.value).toBe(false)
+    expect(backendConnectionBlocked.value).toBe(false)
   })
 })
 
@@ -148,15 +179,27 @@ describe('confirmBackendDown', () => {
 
     expect(backendSuspect.value).toBe(true)
     expect(backendUnavailable.value).toBe(false)
+    expect(backendConnectionBlocked.value).toBe(false)
   })
 
-  it('calls it an outage when the next probe fails too', async () => {
-    networkFailure()
+  it('calls it an outage when the next gateway probe fails too', async () => {
+    answerWith(502)
 
     await confirmBackendDown()
     await confirmBackendDown()
 
     expect(backendUnavailable.value).toBe(true)
+    expect(backendConnectionBlocked.value).toBe(false)
+  })
+
+  it('calls it a blocked connection when the next network probe fails too', async () => {
+    networkFailure()
+
+    await confirmBackendDown()
+    await confirmBackendDown()
+
+    expect(backendConnectionBlocked.value).toBe(true)
+    expect(backendUnavailable.value).toBe(false)
   })
 
   it('keeps the page away when the backend answers the probe', async () => {
@@ -218,6 +261,25 @@ describe('useBackendReachabilityProbe', () => {
     const asked = fetchMock.mock.calls.length
     await vi.advanceTimersByTimeAsync(5000)
     expect(fetchMock.mock.calls.length).toBe(asked)
+
+    scope.stop()
+  })
+
+  it('recovers from a blocked connection once the browser accepts the certificate', async () => {
+    vi.useFakeTimers()
+    const fetchMock = networkFailure()
+    const scope = effectScope()
+    scope.run(() => useBackendReachabilityProbe(1000))
+
+    await confirmBackendDown()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(backendConnectionBlocked.value).toBe(true)
+    expect(backendUnavailable.value).toBe(false)
+
+    fetchMock.mockResolvedValue({ status: 200 })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(backendConnectionBlocked.value).toBe(false)
+    expect(backendSuspect.value).toBe(false)
 
     scope.stop()
   })

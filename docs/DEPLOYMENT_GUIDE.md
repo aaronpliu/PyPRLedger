@@ -573,6 +573,26 @@ It must print `True`.
 plugin is deprecated in MySQL 8.4 and removed in later releases, and it weakens
 authentication.
 
+#### 8. Browser Blocks the Connection on an Intranet (Self-Signed Certificate)
+
+A self-signed HTTPS certificate is rejected by browsers during the TLS handshake,
+before the API can answer. From JavaScript this looks like a network failure, not
+an HTTP response, so the UI shows a **Connection blocked by your browser** banner
+with certificate guidance and a **Reload page** action rather than the full
+**Service Unavailable** page (which is reserved for gateway 502/503/504 outages).
+
+For a deployment that stays reliable without browser exceptions:
+
+- Serve the frontend and API from the same origin behind the reverse proxy, and
+  install a certificate issued by the organization's internal CA (or distribute
+  that CA to client machines).
+- Avoid pointing `VITE_API_BASE_URL` at a separate HTTPS origin with a different
+  untrusted certificate; browser exceptions are per-origin and can expire,
+  causing background polls to fail again after a period of inactivity.
+- When testing with a self-signed certificate, trust the site certificate in the
+  browser first, then use **Reload page**. Once the health probe succeeds, the
+  banner clears automatically without another refresh.
+
 ### Getting Help
 
 If issues persist:

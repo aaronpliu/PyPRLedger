@@ -7,23 +7,35 @@ import { onScopeDispose, ref, watch } from 'vue'
  * one connection, a proxy that gave up on a single socket and a service that is
  * restarting all look the same from here. So the first probe that fails only says
  * the connection is in doubt - the page keeps working, its state untouched, and a
- * banner says what is being checked - and the service is only called unavailable
- * once probes fail twice in a row. Both flags are one module-level ref, because the
- * HTTP client runs outside the component tree and a store would be a detour.
+ * banner says what is being checked - and a verdict is only reached once probes
+ * fail twice in a row. Both flags are one module-level ref, because the HTTP client
+ * runs outside the component tree and a store would be a detour.
+ *
+ * The kind of failure matters on intranet deployments with a self-signed
+ * certificate: browsers reject the TLS handshake before any HTTP status exists,
+ * which looks like a network failure rather than a gateway error. A repeated
+ * gateway answer (502/503/504) is a confirmed service outage; a repeated
+ * network-level failure is a connection the browser could not establish, so the
+ * UI offers certificate guidance and a page reload instead of claiming the
+ * service itself is down.
  */
 export const backendSuspect = ref(false)
 export const backendUnavailable = ref(false)
+export const backendConnectionBlocked = ref(false)
+
+type FailureKind = 'network' | 'gateway'
 
 const HEALTH_TIMEOUT_MS = 8000
 /** Failures this close together are one finding; further apart they are two. */
 const CONSECUTIVE_WINDOW_MS = 30000
-/** Failed probes before the service is called unavailable. */
+/** Failed probes before the service is called unavailable or blocked. */
 const CONFIRMATIONS = 2
 /** Answers that mean the gateway stood in for a backend that is not there. */
 const GATEWAY_STATUSES = new Set([502, 503, 504])
 
 let failures = 0
 let lastFailureAt = 0
+let lastFailureKind: FailureKind | null = null
 let probing: Promise<boolean> | null = null
 let confirming = false
 
@@ -53,32 +65,45 @@ function isReachable(status: number): boolean {
   return !GATEWAY_STATUSES.has(status)
 }
 
-function record(reachable: boolean): void {
+function record(reachable: boolean, kind: FailureKind = 'network'): void {
   if (reachable) {
     markBackendAvailable()
     return
   }
 
   const now = Date.now()
-  failures = now - lastFailureAt <= CONSECUTIVE_WINDOW_MS ? failures + 1 : 1
+  const sameKind = lastFailureKind === kind
+  failures = sameKind && now - lastFailureAt <= CONSECUTIVE_WINDOW_MS ? failures + 1 : 1
+  lastFailureKind = kind
   lastFailureAt = now
   backendSuspect.value = true
-  backendUnavailable.value = failures >= CONFIRMATIONS
+  const confirmed = failures >= CONFIRMATIONS
+  backendUnavailable.value = confirmed && kind === 'gateway'
+  backendConnectionBlocked.value = confirmed && kind === 'network'
 }
 
 export function markBackendAvailable(): void {
-  if (!backendSuspect.value && !backendUnavailable.value && failures === 0) {
+  if (
+    !backendSuspect.value &&
+    !backendUnavailable.value &&
+    !backendConnectionBlocked.value &&
+    failures === 0
+  ) {
     return
   }
   failures = 0
+  lastFailureKind = null
   backendSuspect.value = false
   backendUnavailable.value = false
+  backendConnectionBlocked.value = false
 }
 
 export function markBackendUnavailable(): void {
   failures = CONFIRMATIONS
+  lastFailureKind = 'gateway'
   backendSuspect.value = true
   backendUnavailable.value = true
+  backendConnectionBlocked.value = false
 }
 
 async function probe(): Promise<boolean> {
@@ -87,10 +112,10 @@ async function probe(): Promise<boolean> {
   try {
     const response = await fetch(healthEndpoint(), { signal: controller.signal })
     const reachable = isReachable(response.status)
-    record(reachable)
+    record(reachable, 'gateway')
     return reachable
   } catch {
-    record(false)
+    record(false, 'network')
     return false
   } finally {
     clearTimeout(timeout)
@@ -157,8 +182,8 @@ export function useBackendReachabilityProbe(intervalMs: number = REACHABILITY_PR
     }
   }
 
-  watch([backendSuspect, backendUnavailable], ([suspect, unavailable]) => {
-    if (suspect || unavailable) {
+  watch([backendSuspect, backendUnavailable, backendConnectionBlocked], ([suspect, unavailable, blocked]) => {
+    if (suspect || unavailable || blocked) {
       timer ??= setInterval(() => void confirmBackendDown(), intervalMs)
     } else {
       stop()
